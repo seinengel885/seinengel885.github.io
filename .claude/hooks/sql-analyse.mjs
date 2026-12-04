@@ -1,32 +1,37 @@
-const NAME = String.raw`((?:"[^"]+"|\w+)(?:\.(?:"[^"]+"|\w+))?)`;
-const SPALTENNAME = String.raw`((?:(?:"[^"]+"|\w+)\.){1,2}(?:"[^"]+"|\w+))`;
+// Bezeichner in Anführungszeichen und Dollar-Quoting außerhalb von Funktionskörpern fragen schon in `bereinige`.
+const NAME = String.raw`(\w+(?:\.\w+)?)`;
+const SPALTENNAME = String.raw`((?:\w+\.){1,2}\w+)`;
 const ERLAUBT_MIT_ZIEL = [
   new RegExp(String.raw`^insert into ${NAME}`),
   new RegExp(String.raw`^create table (?:if not exists )?${NAME}`),
   new RegExp(String.raw`^comment on table ${NAME}`),
-  new RegExp(
-    String.raw`^create (?:unique )?index (?:concurrently )?(?:if not exists )?(?:${NAME} )?on (?:only )?${NAME}`,
-  ),
-  new RegExp(String.raw`^create policy [\s\S]*? on ${NAME}`),
-  new RegExp(String.raw`^create (?:or replace )?function ${NAME}`),
-  new RegExp(String.raw`^create (?:or replace )?trigger [\s\S]*? on ${NAME}`),
+  new RegExp(String.raw`^create (?:unique )?index (?:concurrently )?(?:if not exists )?(?:\w+ )?on (?:only )?${NAME}`),
+  new RegExp(String.raw`^create policy \w+ on ${NAME}`),
+  new RegExp(String.raw`^create (?:or replace )?trigger \w+ (?:before|after|instead of) [a-z_, ]*? on ${NAME}`),
 ];
-const GEFAEHRLICHE_FUNKTIONEN =
-  /\b(?:pg_terminate_backend|pg_cancel_backend|pg_read_file|pg_read_binary_file|pg_ls_dir|lo_import|lo_export|set_config|dblink\w*)\s*\(/;
+const SPERRLISTE =
+  /^(?:set_config|setval|pg_reload_conf|pg_terminate_backend|pg_cancel_backend|lo_\w*|dblink\w*|pg_read_\w*|pg_write_\w*|pg_ls_\w*|pg_file_\w*|\w*copy\w*)$/;
+const ERLAUBTE_SCHEMAS = ["public", "pg_catalog"];
 
 /**
- * Entfernt Kommentare und ersetzt Zeichenketten durch `'§n'` (n = Index in `literale`), `$tag$…$tag$` durch `$$`.
+ * Entfernt Kommentare, ersetzt Zeichenketten durch `'§n'` (Index in `literale`) und `$tag$…$tag$` durch `$§n$`
+ * (Index in `koerper`). Meldet in `unsicher`, was sich nicht sicher lesen lässt: Bezeichner in Anführungszeichen
+ * und jedes `$`, das kein Dollar-Quote an einer Token-Grenze ist.
  * @param {string} sql
- * @returns {{ text: string, literale: string[] }}
+ * @returns {{ text: string, literale: string[], koerper: string[], unsicher: string | null }}
  */
 export function bereinige(sql) {
   /** @type {string[]} */
   const literale = [];
+  /** @type {string[]} */
+  const koerper = [];
+  let unsicher = null;
   let aus = "";
   let i = 0;
   while (i < sql.length) {
     const z = sql[i];
-    const dollar = z === "$" ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(sql.slice(i)) : null;
+    const grenze = !/[\w$]/.test(sql[i - 1] ?? " ");
+    const dollar = z === "$" && grenze ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(sql.slice(i)) : null;
     if (z === "'") {
       const roh = /^[eE]$/.test(sql[i - 1] ?? "") && !/\w/.test(sql[i - 2] ?? " ");
       let j = i + 1;
@@ -40,13 +45,12 @@ export function bereinige(sql) {
       aus += `'§${literale.length - 1}'`;
       i = j + 1;
     } else if (z === '"') {
-      const ende = sql.indexOf('"', i + 1);
-      const j = ende < 0 ? sql.length : ende + 1;
-      aus += sql.slice(i, j);
-      i = j;
+      unsicher = "Bezeichner in Anführungszeichen";
+      return { text: aus, literale, koerper, unsicher };
     } else if (dollar) {
       const ende = sql.indexOf(dollar[0], i + dollar[0].length);
-      aus += "$$";
+      koerper.push(sql.slice(i + dollar[0].length, ende < 0 ? sql.length : ende));
+      aus += `$§${koerper.length - 1}$`;
       i = ende < 0 ? sql.length : ende + dollar[0].length;
     } else if (sql.startsWith("--", i)) {
       while (i < sql.length && sql[i] !== "\n") i++;
@@ -56,11 +60,12 @@ export function bereinige(sql) {
       i = ende < 0 ? sql.length : ende + 2;
       aus += " ";
     } else {
+      if (z === "$") unsicher = "Dollar-Quoting nur als Körper von create function";
       aus += z;
       i++;
     }
   }
-  return { text: aus, literale };
+  return { text: aus, literale, koerper, unsicher };
 }
 
 /** @param {string} name */
@@ -121,26 +126,65 @@ function dropGrund(/** @type {string} */ s) {
 }
 
 /**
- * Liefert den Grund zum Fragen oder null, wenn die Anweisung ohne Rückfrage laufen darf.
- * @param {string} s bereinigte, kleingeschriebene, zusammengefasste Anweisung
- * @param {string[]} literale
+ * Ein select ist frei, wenn es nichts anlegt und keine Funktion außerhalb public/pg_catalog oder aus der Sperrliste ruft.
+ * @param {string} s
+ * @returns {string | null}
+ */
+function selectGrund(s) {
+  if (/\binto\b/.test(s)) return "select … into legt eine Tabelle an";
+  for (const [, name] of s.matchAll(/([a-z_][\w.]*)\s*\(/g)) {
+    const teile = name.split(".");
+    if (teile.length > 1 && !ERLAUBTE_SCHEMAS.includes(teile[0])) return `ruft ${name}() aus einem anderen Schema auf`;
+    if (SPERRLISTE.test(teile.at(-1) ?? "")) return `ruft ${name}() mit Nebenwirkung auf`;
+  }
+  return null;
+}
+
+/**
+ * Prüft eine `create function` im erlaubten Präfix samt Körper (jede Anweisung darin muss für sich frei sein).
+ * @param {string} s
+ * @param {{ literale: string[], koerper: string[] }} kontext
  * @param {string[]} praefixe
  * @returns {string | null}
  */
-function pruefeAnweisung(s, literale, praefixe) {
+function funktionGrund(s, kontext, praefixe) {
+  const kopf = new RegExp(String.raw`^create (?:or replace )?function ${NAME}\s*\(`).exec(s);
+  const koerper = /\bas \$§(\d+)\$/.exec(s);
+  const sprache = /\blanguage (\w+)/.exec(s);
+  if (!kopf) return "Dollar-Quoting nur als Körper von create function";
+  const ziel = zielGrund(kopf[1], praefixe);
+  if (ziel) return ziel;
+  if (!koerper || s.replace(/\$§\d+\$/, "").includes("$")) return "Funktionskörper nicht eindeutig lesbar";
+  if (!sprache || !["sql", "plpgsql"].includes(sprache[1])) return "Funktion in einer Sprache, die nicht geprüft wird";
+  const innen = gruende(kontext.koerper[Number(koerper[1])], praefixe, true);
+  return innen.length ? `Funktionskörper: ${innen.join("; ")}` : null;
+}
+
+/**
+ * Liefert den Grund zum Fragen oder null, wenn die Anweisung ohne Rückfrage laufen darf.
+ * @param {string} s bereinigte, kleingeschriebene, zusammengefasste Anweisung
+ * @param {{ literale: string[], koerper: string[] }} kontext
+ * @param {string[]} praefixe
+ * @returns {string | null}
+ */
+function pruefeAnweisung(s, kontext, praefixe) {
+  const { literale } = kontext;
   if (/\b(?:drop|truncate)\b/.test(s)) {
     const ziel = /^truncate\s+(?:table\s+)?(?:only\s+)?(\S+)/.exec(s);
     return ziel ? `löscht endgültig alle Zeilen von ${zerlege(ziel[1]).objekt}` : dropGrund(s);
   }
-  if (/^(?:select|show)\b/.test(s) || /^explain\b/.test(s)) {
-    const verlauf = /^select (?:public\.)?kern_verlauf_an\s*\(\s*'§(\d+)'\s*(?:,[^()]*)?\)$/.exec(s);
-    if (verlauf) return zielGrund(literale[Number(verlauf[1])] ?? "", praefixe);
-    if (/^explain\b[\s\S]*\banalyze\b/.test(s)) return "führt die Anweisung mit explain analyze wirklich aus";
-    if (/^select\b[\s\S]*\binto\b/.test(s)) return "select … into legt eine Tabelle an";
-    if (GEFAEHRLICHE_FUNKTIONEN.test(s)) return "ruft eine Funktion mit Nebenwirkung auf";
-    return null;
+  if (s.includes("$")) return funktionGrund(s, kontext, praefixe);
+  const explain = /^explain\s*(\([^)]*\)|(?:(?:analy[sz]e|verbose)\s+)*)\s*([\s\S]*)$/.exec(s);
+  if (explain) {
+    return /analy[sz]e/.test(explain[1]) ? pruefeAnweisung(explain[2], kontext, praefixe) : null;
   }
-  if (/^with\b/.test(s) && /\b(?:insert|update|delete)\b/.test(s)) {
+  if (/^show\b/.test(s)) return null;
+  if (/^select\b/.test(s)) {
+    const verlauf = /^select (?:public\.)?kern_verlauf_an\s*\(\s*'§(\d+)'\s*(?:,[^()]*)?\)$/.exec(s);
+    return verlauf ? zielGrund(literale[Number(verlauf[1])] ?? "", praefixe) : selectGrund(s);
+  }
+  if (/^with\b/.test(s)) {
+    if (!/\b(?:insert|update|delete)\b/.test(s)) return selectGrund(s);
     return `ändert oder ${/\bdelete\b/.test(s) ? "löscht endgültig " : "überschreibt "}Daten innerhalb von with`;
   }
   const update = new RegExp(String.raw`^update (?:only )?${NAME}`).exec(s);
@@ -159,6 +203,8 @@ function pruefeAnweisung(s, literale, praefixe) {
   }
   const spalte = new RegExp(String.raw`^comment on column ${SPALTENNAME}`).exec(s);
   if (spalte) return zielGrund(spalte[1].replace(/\.[^.]+$/, ""), praefixe);
+  if (/^create table [^(]*\bas\b/.test(s)) return "create table … as kopiert Daten in eine neue Tabelle";
+  if (/^create (?:or replace )?function\b/.test(s)) return funktionGrund(s, kontext, praefixe);
   for (const muster of ERLAUBT_MIT_ZIEL) {
     const treffer = muster.exec(s);
     if (treffer) return zielGrund(treffer.at(-1) ?? "", praefixe);
@@ -169,18 +215,36 @@ function pruefeAnweisung(s, literale, praefixe) {
 }
 
 /**
+ * @param {string} sql
+ * @param {string[]} praefixe
+ * @param {boolean} [imKoerper] Funktionskörper: begin/end, return, raise und Zuweisungen an new/old sind frei
+ * @returns {string[]} Gründe zum Fragen
+ */
+function gruende(sql, praefixe, imKoerper = false) {
+  const { text, literale, koerper, unsicher } = bereinige(sql);
+  if (unsicher) return [unsicher];
+  return text
+    .split(";")
+    .map((a) =>
+      a
+        .replace(/\s*\.\s*/g, ".")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase(),
+    )
+    .map((a) => (imKoerper ? a.replace(/^begin\b\s*/, "") : a))
+    .filter((a) => a && !(imKoerper && (a === "end" || /^(?:return|raise|null)\b|^(?:new|old)\.\w+ :=/.test(a))))
+    .map((a) => pruefeAnweisung(a, { literale, koerper }, praefixe))
+    .filter((g) => g !== null);
+}
+
+/**
  * Entscheidet, ob ein SQL-Text vor der Ausführung bestätigt werden muss (Freigabeliste, Fragen ist der Standard).
  * @param {string} sql
  * @param {string[]} erlaubtePraefixe Tabellenpräfixe der gerade bearbeiteten Apps
  * @returns {{frage: boolean, grund: string}}
  */
 export function entscheideSql(sql, erlaubtePraefixe) {
-  const { text, literale } = bereinige(sql);
-  const gruende = text
-    .split(";")
-    .map((a) => a.replace(/\s+/g, " ").trim().toLowerCase())
-    .filter(Boolean)
-    .map((a) => pruefeAnweisung(a, literale, erlaubtePraefixe))
-    .filter((g) => g !== null);
-  return { frage: gruende.length > 0, grund: gruende.join("; ") };
+  const g = gruende(sql, erlaubtePraefixe);
+  return { frage: g.length > 0, grund: g.join("; ") };
 }
