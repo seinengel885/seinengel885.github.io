@@ -1,0 +1,26 @@
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Wortliste anlegen
+        run: printf '%s' "$PRIVAT_WORTLISTE" > .privat-wortliste.txt
+        env:
+          PRIVAT_WORTLISTE: ${{ secrets.PRIVAT_WORTLISTE }}
+      - name: Basis für die Prüfung der Commits
+        run: |
+          basis="${{ github.event.before }}"
+          if [ -z "$basis" ] || [ "$basis" = "0000000000000000000000000000000000000000" ]; then basis="origin/main~20"; fi
+          echo "PRIVAT_BASIS=$basis" >> "$GITHUB_ENV"
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: npm run e2e

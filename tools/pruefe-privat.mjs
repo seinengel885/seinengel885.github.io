@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const JWT = /eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]*/g;
 
+/** @param {string} text */
 function enthaeltAdminJwt(text) {
   for (const treffer of text.matchAll(JWT)) {
     try {
@@ -15,6 +16,7 @@ function enthaeltAdminJwt(text) {
   return false;
 }
 
+/** @param {string} wort */
 function maskiere(wort) {
   return wort.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -54,6 +56,7 @@ export function ladeBegriffe(env) {
   return { begriffe, fehlt: false };
 }
 
+/** @param {string[]} begriffe */
 function pruefeDateien(begriffe) {
   const pfade = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", maxBuffer: 1 << 28 })
     .split("\0")
@@ -68,6 +71,7 @@ function pruefeDateien(begriffe) {
   return meldungen;
 }
 
+/** @param {string[]} begriffe */
 function pruefeCommits(begriffe) {
   const basis = process.env.PRIVAT_BASIS || "origin/main";
   let ausgabe;
