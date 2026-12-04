@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Muster der Bausteine</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="alle.css">
+</head>
+<body>
+<div class="b-sicherheitsstreifen"></div>
+<main>
+  <header class="b-kopf"><h1 class="b-kopf__titel">Muster</h1><button type="button" class="b-knopf b-knopf--leise">Mehr</button></header>
+  <section class="b-karte">
+    <h2 class="b-karte__titel">Probe-Liste</h2>
+    <ul class="b-liste">
+      <li class="b-zeile b-zeile--betont"><input type="checkbox" class="b-haken" aria-label="Probe A"><span class="b-zeile__text">Probe A</span><span class="b-zeile__wert">2 Stk</span></li>
+      <li class="b-zeile"><input type="checkbox" class="b-haken" checked aria-label="Probe B"><span class="b-zeile__text">Probe B</span></li>
+      <li class="b-zeile"><input class="b-feld b-feld--zeile" placeholder="Neu" aria-label="Neu"></li>
+    </ul>
+  </section>
+  <p><button type="button" class="b-knopf">Speichern</button> <button type="button" class="b-knopf b-knopf--gefahr">Löschen</button></p>
+  <p><input class="b-feld" placeholder="Eingabe" aria-label="Eingabe"></p>
+  <div class="b-chips"><button type="button" class="b-chip" aria-pressed="true">Bio</button><button type="button" class="b-chip" aria-pressed="false">Angebot</button></div>
+  <p class="b-fehlertext">Probe-Fehler</p>
+  <div class="b-toast">Probe-Hinweis</div>
+</main>
+</body>
+</html>

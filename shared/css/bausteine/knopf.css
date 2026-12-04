@@ -1,0 +1,26 @@
+.b-knopf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--abst-2);
+  min-height: var(--tipp);
+  padding: 0 var(--abst-4);
+  border: 0;
+  border-radius: var(--rad-m);
+  background: var(--akzent);
+  color: var(--auf-akzent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.b-knopf:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.b-knopf--leise {
+  background: transparent;
+  color: var(--akzent);
+}
+.b-knopf--gefahr {
+  background: transparent;
+  color: var(--fehler);
+}

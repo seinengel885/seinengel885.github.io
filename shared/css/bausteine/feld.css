@@ -1,0 +1,39 @@
+/* Felder immer 16px (kein iOS-Zoom); in Zeilen ohne Rahmen, ohne Größenänderung. */
+.b-feld {
+  width: 100%;
+  min-height: var(--tipp);
+  padding: 0 var(--abst-3);
+  border: 1px solid var(--linie);
+  border-radius: var(--rad-s);
+  background: var(--flaeche);
+  color: var(--tinte);
+  font-size: var(--gr-feld);
+}
+.b-feld::placeholder {
+  color: var(--leise);
+}
+.b-feld--zeile {
+  min-height: 0;
+  height: var(--zeile);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  resize: none;
+}
+.b-feld:focus,
+.b-feld:focus-visible {
+  outline: 0;
+  border-color: var(--akzent);
+}
+.b-feld--zeile:focus,
+.b-feld--zeile:focus-visible {
+  border-color: transparent;
+}
+.b-feld[aria-invalid="true"] {
+  border-color: var(--fehler);
+}
+.b-fehlertext {
+  color: var(--fehler);
+  font-size: var(--gr-s);
+}

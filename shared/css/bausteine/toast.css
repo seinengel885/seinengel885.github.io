@@ -1,0 +1,13 @@
+.b-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(var(--abst-4), env(safe-area-inset-bottom));
+  z-index: 30;
+  transform: translateX(-50%);
+  max-width: calc(100% - var(--abst-6));
+  padding: var(--abst-3) var(--abst-4);
+  border-radius: var(--rad-m);
+  background: var(--tinte);
+  color: var(--grund);
+  box-shadow: var(--schatten);
+}

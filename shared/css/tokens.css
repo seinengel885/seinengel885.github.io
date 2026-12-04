@@ -1,0 +1,71 @@
+/* Gestaltungswerte: einzige Datei mit Farbwerten und festen Größen. */
+:root {
+  --grund: #f6f8f6;
+  --flaeche: #fff;
+  --tinte: #18261f;
+  --leise: #5f6f66;
+  --linie: #dde5df;
+  --akzent: #2f7a4a;
+  --auf-akzent: #fff;
+  --fehler: #b3261e;
+  --schatten-farbe: rgb(0 0 0 / 0.18);
+  --abdeckung: rgb(0 0 0 / 0.4);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --grund: #101613;
+    --flaeche: #18201b;
+    --tinte: #e7efe9;
+    --leise: #9aaba1;
+    --linie: #2a352f;
+    --akzent: #6cc28c;
+    --auf-akzent: #101613;
+    --fehler: #ff9a90;
+    --schatten-farbe: rgb(0 0 0 / 0.5);
+    --abdeckung: rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --grund: #101613;
+  --flaeche: #18201b;
+  --tinte: #e7efe9;
+  --leise: #9aaba1;
+  --linie: #2a352f;
+  --akzent: #6cc28c;
+  --auf-akzent: #101613;
+  --fehler: #ff9a90;
+  --schatten-farbe: rgb(0 0 0 / 0.5);
+  --abdeckung: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+:root {
+  --abst-1: 4px;
+  --abst-2: 8px;
+  --abst-3: 12px;
+  --abst-4: 16px;
+  --abst-5: 24px;
+  --abst-6: 32px;
+  --rad-s: 8px;
+  --rad-m: 12px;
+  --rad-l: 16px;
+  --rad-rund: 50%;
+  --schrift: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gr-s: 0.85rem;
+  --gr-m: 1rem;
+  --gr-l: 1.2rem;
+  --gr-xl: 1.6rem;
+  --gr-feld: 16px;
+  --schatten: 0 4px 16px var(--schatten-farbe);
+  --zeile: 38px;
+  --tipp: 44px;
+  --haken: 20px;
+  --haken-rand: 2px;
+  --spalte: 560px;
+  --sheet-max: 70vh;
+  --streifen: 3px;
+  --haken-x: 4px;
+  --haken-breite: 5px;
+  --haken-hoehe: 10px;
+}
