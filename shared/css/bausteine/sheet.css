@@ -1,0 +1,35 @@
+/* Bottom-Sheet über die volle Breite; Fußleiste berücksichtigt die untere Safe-Area. */
+.b-sheet-grund {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--abdeckung);
+}
+.b-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  max-height: min(var(--sheet-max), calc(100% - env(safe-area-inset-top) - var(--abst-2)));
+  background: var(--flaeche);
+  border-radius: var(--rad-l) var(--rad-l) 0 0;
+  box-shadow: var(--schatten);
+}
+.b-sheet__inhalt {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--abst-4);
+}
+.b-sheet__fuss {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--abst-2);
+  padding: var(--abst-3) var(--abst-4) max(var(--abst-3), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--linie);
+  background: var(--flaeche);
+}

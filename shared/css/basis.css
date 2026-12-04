@@ -1,0 +1,53 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--grund);
+  color: var(--tinte);
+  font: var(--gr-m) / 1.45 var(--schrift);
+  padding: max(var(--abst-5), env(safe-area-inset-top)) max(var(--abst-4), env(safe-area-inset-right))
+    max(var(--abst-4), env(safe-area-inset-bottom)) max(var(--abst-4), env(safe-area-inset-left));
+}
+main {
+  max-width: var(--spalte);
+  margin: 0 auto;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: var(--gr-xl);
+}
+h2 {
+  font-size: var(--gr-l);
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible {
+  outline: var(--haken-rand) solid var(--akzent);
+  outline-offset: 1px;
+}
+[hidden] {
+  display: none !important;
+}

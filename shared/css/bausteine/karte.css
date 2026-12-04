@@ -1,0 +1,17 @@
+/* Eine Karte je Abschnitt, Inhalt nur durch Linien getrennt. */
+.b-karte {
+  background: var(--flaeche);
+  border: 1px solid var(--linie);
+  border-radius: var(--rad-m);
+  overflow: hidden;
+}
+.b-karte > * + * {
+  border-top: 1px solid var(--linie);
+}
+.b-karte__titel {
+  padding: var(--abst-3) var(--abst-4);
+  font-weight: 600;
+}
+.b-karte--betont {
+  box-shadow: inset var(--streifen) 0 0 var(--akzent);
+}

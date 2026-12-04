@@ -1,0 +1,27 @@
+/* Klebende Kopfleiste über die volle Breite; der Streifen darüber deckt die Safe-Area ab. */
+.b-kopf {
+  position: sticky;
+  top: env(safe-area-inset-top, 0);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--abst-3);
+  min-height: var(--tipp);
+  background: var(--grund);
+  box-shadow: 0 0 0 100vmax var(--grund);
+  clip-path: inset(0 -100vmax);
+}
+.b-kopf__titel {
+  font-size: var(--gr-l);
+  font-weight: 600;
+}
+.b-sicherheitsstreifen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 11;
+  height: env(safe-area-inset-top, 0);
+  background: var(--grund);
+}

@@ -1,0 +1,21 @@
+.b-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abst-2);
+}
+.b-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tipp);
+  padding: 0 var(--abst-4);
+  border: 1px solid var(--linie);
+  border-radius: var(--tipp);
+  background: var(--flaeche);
+  font-size: var(--gr-s);
+  cursor: pointer;
+}
+.b-chip[aria-pressed="true"] {
+  background: var(--akzent);
+  border-color: var(--akzent);
+  color: var(--auf-akzent);
+}
