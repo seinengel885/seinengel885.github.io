@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { dateiliste } from "./pruefe-dateien.mjs";
 
 /**
  * Meldet Dateien über der Zeilengrenze. Altbestand darf bis zu seiner eingetragenen Zeilenzahl.
@@ -24,10 +24,9 @@ export function pruefeZeilen(dateien, ausnahmen, grenze = 300) {
 
 const BEREICHE = ["shared/js/", "shared/css/", "_vorlage/", "tools/pruefe-", ".claude/hooks/", "supabase/functions/"];
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const ausnahmen = JSON.parse(readFileSync(new URL("zeilen-ausnahmen.json", import.meta.url), "utf8"));
-  const dateien = execFileSync("git", ["ls-files"], { encoding: "utf8" })
-    .split("\n")
+  const dateien = dateiliste()
     .filter((p) => /\.(js|mjs|css)$/.test(p) && !p.startsWith("shared/vendor/"))
     .filter((p) => p in ausnahmen || BEREICHE.some((b) => p.startsWith(b)))
     .map((pfad) => {

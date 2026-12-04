@@ -1,9 +1,15 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ladeBegriffe, pruefeText } from "./pruefe-privat.mjs";
 
 // Schlüssel-Muster werden zusammengesetzt, damit diese Datei sich nicht selbst meldet.
 const geheim = "sb_" + "secret_abcdefghijklmnop1234";
 const privat = "-----BEGIN " + "PRIVATE KEY-----";
+const sbp = "sbp_" + "0123456789abcdef0123456789abcdef01234567";
+const ecKey = "-----BEGIN EC " + "PRIVATE KEY-----";
+const vapid = "VAPID_PRIVATE_" + "KEY=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG";
 const jwtAdmin = "eyJhbGciOiJIUzI1NiJ9." + "eyJyb2xlIjoic2VydmljZV9yb2xlIn0" + ".x";
 const jwtAnon = "eyJhbGciOiJIUzI1NiJ9." + "eyJyb2xlIjoiYW5vbiJ9" + ".x";
 
@@ -19,6 +25,10 @@ describe("pruefeText", () => {
     expect(pruefeText("a.js:1", privat, [])[0]).toMatch(/Schlüssel/);
     expect(pruefeText("a.js:1", jwtAdmin, [])[0]).toMatch(/Schlüssel/);
   });
+  it("meldet Supabase-Zugangstoken, EC-Schlüssel und privaten VAPID-Schlüssel", () => {
+    for (const t of [sbp, ecKey, vapid]) expect(pruefeText("a.js:1", t, [])[0], t).toMatch(/Schlüssel/);
+    expect(pruefeText("a.js:1", "VAPID_PUBLIC_KEY=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG", [])).toEqual([]);
+  });
   it("lässt öffentliche Schlüssel durch", () => {
     expect(pruefeText("a.js:1", jwtAnon, [])).toEqual([]);
     expect(pruefeText("a.js:1", "sb_publishable_n8_Wqz5NlyJW1nTVW_6Vbw_dpiGmWIu", [])).toEqual([]);
@@ -26,6 +36,13 @@ describe("pruefeText", () => {
 });
 
 describe("ladeBegriffe", () => {
+  it("wertet eine Liste nur aus Kommentaren und Leerzeilen als fehlend", () => {
+    const datei = join(mkdtempSync(join(tmpdir(), "wl-")), "liste.txt");
+    writeFileSync(datei, "# nur Kommentar\n\n  \n");
+    expect(ladeBegriffe({ PRIVAT_WORTLISTE: datei })).toEqual({ begriffe: [], fehlt: true });
+    writeFileSync(datei, "# k\nErika\n");
+    expect(ladeBegriffe({ PRIVAT_WORTLISTE: datei })).toEqual({ begriffe: ["erika"], fehlt: false });
+  });
   it("meldet eine fehlende Liste", () => {
     expect(ladeBegriffe({ PRIVAT_WORTLISTE: "/nicht/da.txt" }).fehlt).toBe(true);
   });
