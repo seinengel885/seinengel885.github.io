@@ -72,10 +72,10 @@ const escRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$
  * Prüft die Migration auf die Regeln des App-Fundaments (nur Tabellen im Schema public).
  * @param {string} pfad
  * @param {string} sql
- * @param {string[]} [praefixe] erlaubte Tabellenpräfixe zusätzlich zu `kern_`
+ * @param {string[]} praefixe erlaubte Tabellenpräfixe zusätzlich zu `kern_`
  * @returns {string[]}
  */
-export function pruefeMigration(pfad, sql, praefixe = ["vorlage_"]) {
+export function pruefeMigration(pfad, sql, praefixe) {
   const version = Number(pfad.split("/").pop()?.match(/^\d+/)?.[0] ?? 0);
   if (version < ERSTE_VERSION) return [];
   const text = ohneKommentare(sql);
@@ -154,7 +154,7 @@ export function pruefeMigration(pfad, sql, praefixe = ["vorlage_"]) {
       melde(`Richtlinie ohne ${POLITIK}`);
     }
 
-    if (!new RegExp(`kern_verlauf_an\\s*\\(\\s*'${tab}'`, "i").test(text)) melde("kern_verlauf_an fehlt");
+    if (!protokoll && !new RegExp(`kern_verlauf_an\\s*\\(\\s*'${tab}'`, "i").test(text)) melde("kern_verlauf_an fehlt");
   }
   return meldungen;
 }

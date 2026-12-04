@@ -32,9 +32,7 @@ export function pruefeCss(pfad, text, praefix) {
     }
   }
 
-  const erwartet = pfad.includes("shared/css/bausteine/")
-    ? "b-"
-    : (praefix ?? (pfad.startsWith("_vorlage/") ? "vl-" : ""));
+  const erwartet = pfad.includes("shared/css/bausteine/") ? "b-" : (praefix ?? "");
   if (erwartet) {
     for (const h of sauber.matchAll(/[^{};]+(?=\{)/g)) {
       if (h[0].trim().startsWith("@")) continue;

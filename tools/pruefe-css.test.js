@@ -31,9 +31,8 @@ describe("pruefeCss", () => {
   it("verlangt das Präfix b- bei Bausteinen", () => {
     expect(pruefeCss(baustein, ".knopf{}")[0]).toMatch(/Präfix/);
   });
-  it("verlangt das Präfix vl- in der Vorlage", () => {
-    expect(pruefeCss("_vorlage/app.css", ".knopf{}")[0]).toMatch(/Präfix/);
-    expect(pruefeCss("_vorlage/app.css", ".vl-knopf:hover{}")).toEqual([]);
+  it("setzt ohne Präfix keine Regel für App-CSS an", () => {
+    expect(pruefeCss("_vorlage/app.css", ".knopf{}")).toEqual([]);
   });
   it("verlangt das app.json-Präfix in App-CSS", () => {
     expect(pruefeCss("todo/app.css", ".knopf{}", "td-")[0]).toMatch(/Präfix/);

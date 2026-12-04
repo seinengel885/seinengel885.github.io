@@ -40,11 +40,8 @@ describe("pruefeMigration", () => {
   it("lässt eine vollständige Tabelle durch", () => {
     expect(einzeln(bauen())).toEqual([]);
   });
-  it("kennt das Vorlage-Präfix auch ohne dritten Parameter", () => {
-    expect(pruefeMigration(pfad, bauen())).toEqual([]);
-  });
   it("überspringt Altmigrationen", () => {
-    expect(pruefeMigration("supabase/migrations/20261101133507_a.sql", "create table public.x (a text);")).toEqual([]);
+    expect(pruefeMigration("supabase/migrations/20261101133507_a.sql", "create table public.x (a text);", [])).toEqual([]);
   });
   it("meldet einen fehlenden Spaltenkommentar", () => {
     const m = einzeln(bauen({ ohne: ["kommentar:titel"] }));
@@ -123,14 +120,13 @@ describe("pruefeMigration", () => {
     expect(m).toHaveLength(1);
     expect(m[0]).toMatch(/Pflichtspalte.*geaendert_am/);
   });
-  it("verlangt bei Protokoll-Tabellen nur id und erstellt_am", () => {
+  it("verlangt bei Protokoll-Tabellen nur id und erstellt_am, kein kern_verlauf_an", () => {
     const sql = [
       "create table public.kern_log (id uuid primary key default gen_random_uuid(), erstellt_am timestamptz not null default now());",
       "alter table public.kern_log enable row level security;",
       'create policy "p" on public.kern_log for select to authenticated using ((select private.is_allowed()));',
       "comment on table public.kern_log is 'Protokoll: Einträge';",
       "comment on column public.kern_log.id is 'x'; comment on column public.kern_log.erstellt_am is 'x';",
-      "select kern_verlauf_an('public.kern_log');",
     ].join("\n");
     expect(einzeln(sql, [])).toEqual([]);
   });
