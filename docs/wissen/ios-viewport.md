@@ -40,4 +40,8 @@
   Der Schatten färbt die Ränder bis zum Fensterrand in Hintergrundfarbe, `clip-path` begrenzt ihn auf die Höhe der Leiste. Kein Layout-Versatz, keine horizontale Scrollleiste (anders als `margin-inline:calc(50% - 50vw)` mit `100vw`, das unter Windows wegen der Scrollleiste überläuft). Dunkelmodus läuft über `var(--bg)` mit.
 - Test: breites rotes Element (`margin-inline:-200px`) einfügen, scrollen, Pixel am linken/rechten Rand auf Höhe des Headers prüfen.
 
-**PWA:** In der eigenen App (Home-Bildschirm, `shared/`-Gerüst) gibt es keinen Claude-Header und keine Artefakt-Rahmen: Safe-Area und `--hb`-Reserve nur nutzen, wenn die Messung sie braucht; die Homescreen-Werte oben gelten dort unmittelbar. Die Chat-Vorschau (Artefakt) zeigt Tastatur und Safe-Area anders als die installierte App – dafür Bildschirmfotos aus Playwright bzw. vom Gerät.
+**PWA:** In der eigenen App (Home-Bildschirm, `shared/`-Gerüst) gibt es keinen Claude-Header und keine Artefakt-Rahmen: Die Homescreen-Werte oben (Safe-Area 0/0, `--hb = 99 − Differenz`, 99 = Statusleiste + Claude-Leiste) wurden in Claudes Home-Bildschirm-App mit eigener Leiste gemessen und gelten für die PWA nicht. Eigene Apps setzen `viewport-fit=cover` und rechnen mit `env(safe-area-inset-top)` (auf Notch-iPhones > 0); die Kopfbereich-Abdeckung bleibt nötig. Reserve und Werte auf dem Gerät messen. Die Chat-Vorschau (Artefakt) zeigt Tastatur und Safe-Area anders als die installierte App – dafür Bildschirmfotos aus Playwright bzw. vom Gerät.
+
+## Scrollen und Tastatur auf dem iPhone
+- Während einer Berührung führt Safari `scrollBy` doppelt aus; Position mit `scrollTo(0, Zielwert)` setzen. Safari kennt keinen Scroll-Anker (Chrome schon) – Tests in Chromium täuschen hier, ggf. Messzeile in der Vorschau.
+- Eigene Scrollgrenzen (z. B. Nachfedern) rechnen mit `visualViewport.height`, nicht mit `innerHeight` (bleibt bei offener Tastatur gleich).

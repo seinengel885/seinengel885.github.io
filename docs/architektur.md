@@ -16,6 +16,9 @@ UI (`main.js`, DOM-Module) → `quelle.js` → `tabelle.js` → Supabase (echt) 
 - Änderungen anderer Geräte kommen per Realtime (`postgres_changes`) in `tabelle.js` an.
 - Tabellen: Präfix je App (`app.json`), Gemeinsames `kern_…`; jede Änderung landet alt in `kern_verlauf`.
 
+## Version
+`shared/version.js` (`SITE_VERSIONEN`: `nr`, `stand`, `was`) und `shared/footer.js` zeigen „Version nr“ in der Fußzeile jeder Seite; ein Tipp klappt die letzten fünf Änderungen auf. So sieht man, ob GitHub Pages schon ausgeliefert hat.
+
 ## Push-Weg
 App trägt fällige Mitteilung in `kern_mitteilungen` ein → Zeitplan (`pg_cron`, jede Minute) ruft Edge Function `send-push` → Web Push (VAPID) → Apple-Push-Dienst → iPhone (PWA auf dem Home-Bildschirm).
 - Abos je Gerät in `kern_push_abos`; abgelaufene werden gelöscht.

@@ -2,7 +2,7 @@
 
 Quelle: bereinigter Stand des Erfahrungswissens aus Artefakt-Schleifen. Vollständig und unverkürzt, Herkunft in Klammern.
 
-- Der Nutzer nutzt die Apps vor allem auf dem **iPhone** (Claude-App, Chat-Ansicht, Home-Bildschirm-App) und am PC. Jede Bedienung muss per Touch funktionieren.
+- Der Nutzer nutzt die Apps vor allem auf dem **iPhone** (Claude-App, Chat-Ansicht, Home-Bildschirm-App) und am Desktop. Jede Bedienung muss per Touch und mit Maus funktionieren.
 - **Vor dem Veröffentlichen selbst testen** (siehe `testen.md`), statt den Nutzer als Tester zu nutzen. Was nicht testbar ist (echtes iPhone), klar benennen.
 - Sauberer Code, echte Ursache suchen statt umgehen.
 - **Kopfbereich oben abdecken:** Klebt die Kopfleiste bei `top:env(safe-area-inset-top)`, scheint darüber beim Scrollen Inhalt durch. Immer zusätzlich `body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:9}` setzen (23.11.2026).
@@ -20,4 +20,4 @@ Quelle: bereinigter Stand des Erfahrungswissens aus Artefakt-Schleifen. Vollstä
 - **Neue Klassennamen vorher prüfen:** jeden neuen CSS-Klassennamen gegen *alle* Dateien des Artefakts greppen (HTML, JS und CSS, z. B. `grep -n "\.name\b\|\"name\"" *.html *.js *.css`), bevor er benutzt wird. Zweimal hat eine schon belegte Klasse fremde Regeln geerbt: `.src` (Quellenzeile, `margin-top`) verschob einen Knopf, `.jrow` (Sprungleiste, `display:flex`) zerlegte aufgeklappte Karten (Essensplan, 29.10.2026). Lieber sprechende, eindeutige Namen; Fehlerbild „Element sitzt falsch/Layout seitlich“ zuerst so prüfen (`getComputedStyle`).
 - Bestehende eigene Artefakte als Vorlage lesen (`Artifact list` / `read` mit `path: "index.html"` und `out_dir`, dann gezielt greppen statt alles zu lesen). Referenz für Listen-Look, Drag & Drop, Popover, Sheets: **ToDos**.
 
-**PWA:** In der eigenen App gelten alle Regeln gleich. Unterschiede: Home-Bildschirm statt Claude-App (kein Claude-Header, Safe-Area meist 0), kein Artefakt-Gerüst (`shared/`-Dateien statt einer Einzeldatei), Daten über `shared/backend.js` statt `db`-Capability. Doppel-Leertaste-Regel und Kopfbereich-Abdeckung bei Bedarf prüfen, sie wurden für die Claude-App ermittelt.
+**PWA:** In der eigenen App gelten alle Regeln gleich. Unterschiede: Home-Bildschirm statt Claude-App (kein Claude-Header), kein Artefakt-Gerüst (`shared/`-Dateien statt einer Einzeldatei), Daten über `shared/js` (`quelle.js`, `tabelle.js`; relationale Tabellen mit App-Präfix, Demo-Modus `?demo`) statt `db`-Capability. Eigene Apps setzen `viewport-fit=cover`: Die Safe-Area ist auf iPhones mit Notch im Home-Bildschirm-Modus in der Regel > 0, die Kopfbereich-Abdeckung (oben) bleibt nötig. Alle Messwerte und die Doppel-Leertaste-Regel stammen aus der Claude-App und sind für die PWA nicht übertragbar: auf dem Gerät messen bzw. bestätigen.

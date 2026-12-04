@@ -30,4 +30,4 @@ T("touchEnd")
 - Ein Screenshot (Handy) ansehen, eine Korrekturrunde, dann veröffentlichen.
 - Nicht testbar bleibt das echte iPhone (Claude-App, Homescreen) → den Nutzer bitten, einmal auszuprobieren, und das klar sagen.
 
-**PWA:** Statt `window.claude.use("db")`-Mock läuft die Seite über `shared/demo-backend.js` (Beispieldaten, keine Anmeldung, nichts geht ins Netz); Testen über `python3 -m http.server` im Vorschau-Ordner. Das echte iPhone-Verhalten der Home-Bildschirm-App zeigt die Vorschau nicht.
+**PWA:** Statt `window.claude.use("db")`-Mock läuft die Seite im Demo-Modus (`?demo`, Demo-Daten mit derselben Schnittstelle wie `quelle.js`; keine Anmeldung, nichts geht ins Netz; der Einkaufsplaner nutzt als Altbestand `shared/demo-backend.js`). Testen über `python3 -m http.server` im Vorschau-Ordner, keinen eigenen Testserver schreiben; die Vorschau trägt `<meta charset>`. Das echte iPhone-Verhalten der Home-Bildschirm-App zeigt die Vorschau nicht.

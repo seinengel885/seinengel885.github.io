@@ -25,4 +25,4 @@ per `scrollTo` im `scroll`-Handler – sie kämpft gegen den iOS-Schwung und erz
 - Pop-up: Schwung per `scrollTop`-Schritten ans Ende → `transform` steigt kurz an und klingt in < 1 s ab; `scrollTop` bleibt am Ende.
 - Wie es sich anfühlt, zeigt nur das iPhone → den Nutzer bitten.
 
-**PWA:** Die Begründung für die eigene Feder im Pop-up (Gesten wandern an Claudes Rahmen) entfällt in der Home-Bildschirm-App; dort zunächst das native Federn prüfen, bevor eine eigene gebaut wird.
+**PWA:** Die Begründung für die eigene Feder im Pop-up (Gesten wandern an Claudes Rahmen) entfällt in der Home-Bildschirm-App; dort zunächst das native Federn prüfen, bevor eine eigene gebaut wird. Ohne Begrenzung würde die Geste an die Seite dahinter weitergereicht: `overscroll-behavior-y:contain` hält das native Federn und verhindert das Weiterreichen (statt `none`).
