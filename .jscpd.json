@@ -1,0 +1,10 @@
+{
+  "path": ["."],
+  "pattern": "{shared/js/**/*.{js,mjs,css},shared/css/**/*.css,_vorlage/**/*.{js,mjs,css},tools/pruefe-*.mjs,tools/check.mjs,tools/vorschau-app.mjs,tools/neue-app.mjs,.claude/hooks/**/*.{js,mjs},supabase/functions/**/*.{js,mjs,ts}}",
+  "ignore": ["**/node_modules/**"],
+  "minLines": 10,
+  "minTokens": 60,
+  "threshold": 0,
+  "reporters": ["consoleFull"],
+  "silent": true
+}
