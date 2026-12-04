@@ -1,8 +1,10 @@
+/* Meldung unten mittig; als popover="manual" in der Top-Layer, damit sie auch über einem Dialog liegt. */
 .b-toast {
   position: fixed;
-  left: 50%;
-  bottom: max(var(--abst-4), env(safe-area-inset-bottom));
-  z-index: 30;
+  inset: auto auto max(var(--abst-4), env(safe-area-inset-bottom)) 50%;
+  margin: 0;
+  border: 0;
+  overflow: visible;
   transform: translateX(-50%);
   max-width: calc(100% - var(--abst-6));
   padding: var(--abst-3) var(--abst-4);

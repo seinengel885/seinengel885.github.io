@@ -1,0 +1,29 @@
+/* Deckende Vollfläche (z. B. Anmeldung); folgt dem sichtbaren Bereich, wenn die Tastatur offen ist. */
+.b-vollflaeche {
+  position: fixed;
+  inset: var(--vv-oben, 0px) 0 auto;
+  height: var(--vv-hoehe, 100%);
+  z-index: 20;
+  display: grid;
+  align-content: center;
+  gap: var(--abst-4);
+  padding: var(--abst-4);
+  overflow-y: auto;
+  background: var(--grund);
+}
+.b-vollflaeche > * {
+  width: 100%;
+  max-width: var(--spalte);
+  margin-inline: auto;
+}
+.b-vollflaeche__form {
+  display: grid;
+  gap: var(--abst-3);
+}
+.b-vollflaeche__titel {
+  margin: 0;
+}
+.b-vollflaeche__text {
+  margin: 0;
+  color: var(--leise);
+}

@@ -54,3 +54,11 @@ test("kaputter localStorage: läuft trotzdem", async () => {
   await t.anlegen({ titel: "A" });
   expect(await t.liste()).toHaveLength(2);
 });
+
+test("gemerkter Stand gilt bei gleichen Startdaten, bei geänderten gilt der neue Start", async () => {
+  const start = [{ id: "1", erstellt_am: "x" }];
+  await demoTabelle("probe", start).anlegen({ titel: "A" });
+  expect(await demoTabelle("probe", start).liste()).toHaveLength(2);
+  const neu = [{ id: "2", erstellt_am: "y" }];
+  expect(await demoTabelle("probe", neu).liste()).toEqual(neu);
+});

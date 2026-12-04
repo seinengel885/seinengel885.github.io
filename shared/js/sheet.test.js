@@ -14,12 +14,28 @@ test("Sheet zeigt Inhalt und Titel", () => {
   expect(sheet?.textContent).toContain("Probe-Titel");
 });
 
-test("Esc schließt das Sheet und entfernt es aus dem DOM", () => {
+test("Sheet ist ein modales Dialogfenster", () => {
   oeffneSheet(h("p", {}, "Probe"));
-  const sheet = document.querySelector(".b-sheet");
-  sheet?.dispatchEvent(new Event("cancel", { cancelable: true }));
-  sheet?.dispatchEvent(new Event("close"));
+  expect(/** @type {HTMLDialogElement} */ (document.querySelector(".b-sheet")).open).toBe(true);
+});
+
+test("Schließt der Browser den Dialog (Esc), verschwindet das Sheet aus dem DOM", () => {
+  oeffneSheet(h("p", {}, "Probe"));
+  /** @type {HTMLDialogElement} */ (document.querySelector(".b-sheet")).close();
   expect(document.querySelector(".b-sheet")).toBeNull();
+});
+
+test("Sheet folgt der Tastatur über visualViewport", () => {
+  const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
+  Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+  Object.defineProperty(window, "innerHeight", { value: 800, configurable: true });
+  const sheet = oeffneSheet(h("p", {}, "Probe"));
+  const el = /** @type {HTMLElement} */ (document.querySelector(".b-sheet"));
+  vv.height = 500;
+  vv.dispatchEvent(new Event("resize"));
+  expect(el.style.getPropertyValue("--kb")).toBe("300px");
+  sheet.schliessen();
+  Object.defineProperty(window, "visualViewport", { value: undefined, configurable: true });
 });
 
 test("Tipp auf den Hintergrund schließt", () => {
