@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
 import { client } from "./supabase.js";
+import { folgeTastatur } from "./viewport.js";
 
 /** @typedef {{ id: string, email: string, name: string }} Person */
 
@@ -44,11 +45,11 @@ function gemerkteMail() {
  * Zeigt die Anmeldung (E-Mail, dann Code) als Vollfläche und entfernt sie nach Erfolg.
  * @param {any} sb
  * @param {string} meldung
- * @returns {HTMLElement}
+ * @returns {() => void} entfernt die Fläche wieder
  */
 function zeigeAnmeldung(sb, meldung) {
   let schritt = "mail";
-  const info = h("p", { class: "b-karte__text" }, INFO_MAIL);
+  const info = h("p", { class: "b-vollflaeche__text" }, INFO_MAIL);
   const mail = /** @type {HTMLInputElement} */ (
     h("input", {
       class: "b-feld",
@@ -95,8 +96,8 @@ function zeigeAnmeldung(sb, meldung) {
 
   const formular = h(
     "form",
-    { class: "b-karte", novalidate: true },
-    h("h1", { class: "b-karte__titel" }, "Anmelden"),
+    { class: "b-vollflaeche__form", novalidate: true },
+    h("h1", { class: "b-vollflaeche__titel" }, "Anmelden"),
     info,
     mail,
     code,
@@ -131,9 +132,13 @@ function zeigeAnmeldung(sb, meldung) {
     }
   });
 
-  const flaeche = h("div", { class: "b-sheet-grund", id: "anmeldung" }, formular);
+  const flaeche = h("div", { class: "b-vollflaeche", id: "anmeldung" }, formular);
   document.body.append(flaeche);
-  return flaeche;
+  const folgeEnde = folgeTastatur(flaeche);
+  return () => {
+    folgeEnde();
+    flaeche.remove();
+  };
 }
 
 /** Der Anzeigename steht in `allowed_users` (jede Person sieht nur ihre Zeile). */
@@ -156,9 +161,14 @@ async function namenHolen(sb, email) {
  */
 export async function anmelden() {
   const sb = client();
-  /** @type {HTMLElement[]} */
-  const flaechen = [];
-  const { data } = await sb.auth.getSession();
+  /** @type {(() => void)[]} */
+  const entferner = [];
+  // Wie in backend.js: Abmeldung (anderer Tab, Ablauf der Sitzung) lädt die Seite neu.
+  sb.auth.onAuthStateChange((/** @type {string} */ ereignis) => {
+    if (ereignis === "SIGNED_OUT") location.reload();
+  });
+  const { data, error } = await sb.auth.getSession();
+  if (error) console.error("Sitzung konnte nicht gelesen werden:", error);
   /** @type {Promise<any>} */
   const sitzung = data?.session
     ? Promise.resolve(data.session)
@@ -171,10 +181,10 @@ export async function anmelden() {
         });
         const p = new URLSearchParams(location.search);
         const err = p.get("error_description");
-        flaechen.push(zeigeAnmeldung(sb, err ? `Der Link hat nicht funktioniert: ${err}` : ""));
+        entferner.push(zeigeAnmeldung(sb, err ? `Der Link hat nicht funktioniert: ${err}` : ""));
       });
   const s = await sitzung;
-  for (const f of flaechen) f.remove();
+  for (const entfernen of entferner) entfernen();
   return { id: s.user.id, email: s.user.email, name: await namenHolen(sb, s.user.email) };
 }
 

@@ -2,13 +2,15 @@
 /** @typedef {import("./tabelle.js").Zeile} Zeile */
 
 /**
- * Tabelle im Speicher; der Stand wird (wenn möglich) unter `demo-<name>` im localStorage gemerkt.
+ * Tabelle im Speicher; der Stand wird (wenn möglich) unter `demo-<name>` im localStorage gemerkt,
+ * zusammen mit den Startdaten: Ändern sich diese, gilt wieder der neue Start.
  * @param {string} name
  * @param {Zeile[]} start
  * @returns {Tabelle}
  */
 export function demoTabelle(name, start) {
   const schluessel = `demo-${name}`;
+  const abdruck = JSON.stringify(start);
   /** @type {Zeile[]} */
   let zeilen = laden() ?? structuredClone(start);
   const hoerer = new Set();
@@ -16,14 +18,14 @@ export function demoTabelle(name, start) {
   function laden() {
     try {
       const wert = JSON.parse(localStorage.getItem(schluessel) ?? "null");
-      return Array.isArray(wert) ? wert : null;
+      return wert?.start === abdruck && Array.isArray(wert.zeilen) ? wert.zeilen : null;
     } catch {
       return null;
     }
   }
   function sichern() {
     try {
-      localStorage.setItem(schluessel, JSON.stringify(zeilen));
+      localStorage.setItem(schluessel, JSON.stringify({ start: abdruck, zeilen }));
     } catch {}
   }
   const kopie = () => structuredClone(zeilen);

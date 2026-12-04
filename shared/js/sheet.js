@@ -1,4 +1,5 @@
 import { h } from "./dom.js";
+import { folgeTastatur } from "./viewport.js";
 
 /**
  * Öffnet ein Bottom-Sheet als natives modales `<dialog>`: Esc, Fokusfalle und
@@ -18,10 +19,12 @@ export function oeffneSheet(inhalt, opt = {}) {
     )
   );
   let offen = true;
+  const keinTastaturFolgen = folgeTastatur(dialog);
   const schliessen = () => {
     if (!offen) return;
     offen = false;
-    dialog.close?.();
+    keinTastaturFolgen();
+    dialog.close();
     dialog.remove();
     if (vorher instanceof HTMLElement) vorher.focus();
   };
@@ -31,6 +34,6 @@ export function oeffneSheet(inhalt, opt = {}) {
   });
   dialog.addEventListener("close", schliessen);
   document.body.append(dialog);
-  dialog.showModal?.();
+  dialog.showModal();
   return { schliessen };
 }

@@ -1,21 +1,14 @@
 /* Bottom-Sheet über die volle Breite; Fußleiste berücksichtigt die untere Safe-Area. */
-.b-sheet-grund {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: var(--abdeckung);
-}
 .b-sheet {
   position: fixed;
-  inset: auto 0 0;
-  z-index: 21;
+  inset: auto 0 var(--kb, 0px);
   width: 100%;
   max-width: none;
   margin: 0;
   padding: 0;
   border: 0;
   color: inherit;
-  max-height: min(var(--sheet-max), calc(100% - env(safe-area-inset-top) - var(--abst-2)));
+  max-height: min(var(--sheet-max), calc(100% - env(safe-area-inset-top) - var(--abst-2) - var(--kb, 0px)));
   background: var(--flaeche);
   border-radius: var(--rad-l) var(--rad-l) 0 0;
   box-shadow: var(--schatten);
