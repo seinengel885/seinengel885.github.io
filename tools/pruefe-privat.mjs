@@ -15,7 +15,7 @@ function enthaeltAdminJwt(text) {
   return false;
 }
 
-function escape(wort) {
+function maskiere(wort) {
   return wort.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
@@ -29,7 +29,7 @@ function escape(wort) {
 export function pruefeText(quelle, text, begriffe) {
   const meldungen = [];
   for (const begriff of begriffe) {
-    const muster = new RegExp(`(?<![\\p{L}\\p{N}])${escape(begriff)}(?![\\p{L}\\p{N}])`, "iu");
+    const muster = new RegExp(`(?<![\\p{L}\\p{N}])${maskiere(begriff)}(?![\\p{L}\\p{N}])`, "iu");
     if (muster.test(text)) meldungen.push(`${quelle} persönlicher Begriff „${begriff}“`);
   }
   if (/sb_secret_[\w-]{10,}/.test(text)) meldungen.push(`${quelle} geheimer Schlüssel (sb_secret)`);
@@ -62,10 +62,8 @@ function pruefeDateien(begriffe) {
   for (const pfad of pfade) {
     const daten = readFileSync(pfad);
     if (daten.includes(0)) continue;
-    daten
-      .toString("utf8")
-      .split("\n")
-      .forEach((zeile, i) => meldungen.push(...pruefeText(`${pfad}:${i + 1}`, zeile, begriffe)));
+    const zeilen = daten.toString("utf8").split("\n");
+    for (let i = 0; i < zeilen.length; i++) meldungen.push(...pruefeText(`${pfad}:${i + 1}`, zeilen[i], begriffe));
   }
   return meldungen;
 }
