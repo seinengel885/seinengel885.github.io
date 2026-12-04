@@ -1,0 +1,28 @@
+# Architektur (Überblick)
+
+Kleine Web-Apps auf GitHub Pages, Daten und Anmeldung über Supabase. Kein Build-Schritt für die Apps; Prüfungen laufen mit Node (`npm run check`, `npm run e2e`).
+
+## Module
+- `shared/css/`: `tokens.css` (einzige Quelle für Farben, Abstände, Radien, Schriften, hell/dunkel), `basis.css`, `bausteine/*.css` (Klassen `.b-…`).
+- `shared/js/`: ES-Module, je Datei eine Aufgabe: `quelle.js` (Datenzugriff), `tabelle.js` (Tabellen mit Live-Abo), `anmeldung.js`, `sheet.js`, `toast.js`, `push.js`.
+- `_vorlage/`: Vorlage-App (Präfix in `app.json`); neue Apps entstehen als Kopie (Skill `neue-app`).
+- `einkaufsplaner/` mit `shared/backend.js`, `shared/demo-backend.js`: Altbestand mit eigener Regel-Datei.
+- `supabase/migrations/`, `supabase/functions/send-push/`: Struktur und Push-Versand.
+- `tools/`: Prüfungen (`check.mjs`, `pruefe-*`), Vorschau (`vorschau.mjs`, `vorschau-app.mjs`).
+
+## Datenfluss
+UI (`main.js`, DOM-Module) → `quelle.js` → `tabelle.js` → Supabase (echt) oder Demo-Daten (Vorschau, E2E; gleiche Schnittstelle, kein Netz).
+- Logik ist rein und testbar, DOM-Code getrennt.
+- Änderungen anderer Geräte kommen per Realtime (`postgres_changes`) in `tabelle.js` an.
+- Tabellen: Präfix je App (`app.json`), Gemeinsames `kern_…`; jede Änderung landet alt in `kern_verlauf`.
+
+## Push-Weg
+App trägt fällige Mitteilung in `kern_mitteilungen` ein → Zeitplan (`pg_cron`, jede Minute) ruft Edge Function `send-push` → Web Push (VAPID) → Apple-Push-Dienst → iPhone (PWA auf dem Home-Bildschirm).
+- Abos je Gerät in `kern_push_abos`; abgelaufene werden gelöscht.
+- `push.js` meldet den Service Worker an und fragt die Erlaubnis erst nach einem Tipp; jede App hat einen eigenen Service Worker im App-Ordner.
+- Der private Schlüssel liegt nur als Secret der Edge Function, der öffentliche in `shared/config.js`.
+
+## Modellempfehlung
+- Opus beim Entwerfen neuer Apps oder Architektur.
+- Sonnet bei Änderungen (ggf. `/advisor`).
+- Rollen der Subagenten: `.claude/agents/`.
