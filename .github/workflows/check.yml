@@ -13,7 +13,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Wortliste anlegen
-        run: printf '%s' "$PRIVAT_WORTLISTE" > .privat-wortliste.txt
+        run: |
+          if [ -z "$PRIVAT_WORTLISTE" ]; then echo "Secret PRIVAT_WORTLISTE fehlt"; exit 1; fi
+          printf '%s' "$PRIVAT_WORTLISTE" > .privat-wortliste.txt
         env:
           PRIVAT_WORTLISTE: ${{ secrets.PRIVAT_WORTLISTE }}
       - name: Basis für die Prüfung der Commits

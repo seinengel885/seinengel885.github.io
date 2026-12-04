@@ -1,12 +1,62 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
+import { dateiliste } from "./pruefe-dateien.mjs";
 
 /** Ersetzt jedes Zeichen außer Zeilenumbrüchen durch ein Leerzeichen, damit Positionen und Zeilen stimmen. */
 const leeren = (/** @type {string} */ s) => s.replace(/[^\n]/g, " ");
 
 const zeileVon = (/** @type {string} */ text, /** @type {number} */ index) => text.slice(0, index).split("\n").length;
+
+const FARBNAMEN = new Set(
+  `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood
+  cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray
+  darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen
+  darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue
+  firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew
+  hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan
+  lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray
+  lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue
+  mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred
+  midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid
+  palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple
+  rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue
+  slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white
+  whitesmoke yellow yellowgreen`.split(/\s+/),
+);
+const FARB_EIGENSCHAFT = /color|background|border|outline|fill|stroke|shadow|caret|accent|decoration|rule|mask|^--/;
+const FARBFUNKTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\(/gi;
+
+/**
+ * Prüft eine Deklaration `eigenschaft:wert`; `start` ist ihre Position in `sauber`.
+ * @param {string} pfad
+ * @param {string} sauber
+ * @param {string} dekl
+ * @param {number} start
+ * @returns {string[]}
+ */
+function pruefeDeklaration(pfad, sauber, dekl, start) {
+  const doppel = dekl.indexOf(":");
+  if (doppel < 0) return [];
+  const eigenschaft = dekl.slice(0, doppel).trim().toLowerCase();
+  const wert = dekl.slice(doppel + 1).replace(/"[^"]*"|'[^']*'|url\([^)]*\)/gi, leeren);
+  const versatz = start + doppel + 1;
+  /** @type {string[]} */
+  const meldungen = [];
+  const melde = (/** @type {string} */ was, /** @type {RegExpMatchArray} */ f) =>
+    meldungen.push(`${pfad}:${zeileVon(sauber, versatz + (f.index ?? 0))} ${was} statt var(--…): ${f[0]}`);
+  for (const f of wert.matchAll(/#[0-9a-f]{3,8}\b/gi)) melde("Farbe", f);
+  for (const f of wert.matchAll(FARBFUNKTION)) melde("Farbe", f);
+  if (FARB_EIGENSCHAFT.test(eigenschaft)) {
+    for (const f of wert.matchAll(/(?<![\w-])[a-z]+(?![\w(-])/gi)) {
+      if (FARBNAMEN.has(f[0].toLowerCase())) melde("Farbe", f);
+    }
+  }
+  for (const w of wert.matchAll(/(?<![\w.])-?(\d*\.?\d+)(px|rem|em)\b/g)) {
+    if (Number(w[1]) !== 0 && w[0] !== "1px") melde("Wert", w);
+  }
+  return meldungen;
+}
 
 /**
  * @param {string} pfad
@@ -16,20 +66,11 @@ const zeileVon = (/** @type {string} */ text, /** @type {number} */ index) => te
  */
 export function pruefeCss(pfad, text, praefix) {
   if (pfad.endsWith("shared/css/tokens.css")) return [];
-  const sauber = text.replace(/\/\*[\s\S]*?\*\//g, leeren).replace(/@media[^{]*(?=\{)/g, leeren);
+  const sauber = text.replace(/\/\*[\s\S]*?\*\//g, leeren);
   /** @type {string[]} */
   const meldungen = [];
-
-  for (const k of sauber.matchAll(/\{([^{}]*)\}/g)) {
-    const koerper = k[1];
-    const start = (k.index ?? 0) + 1;
-    for (const f of koerper.matchAll(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(/gi)) {
-      meldungen.push(`${pfad}:${zeileVon(sauber, start + (f.index ?? 0))} Farbe statt var(--…): ${f[0]}`);
-    }
-    for (const w of koerper.matchAll(/(?<![\w.-])(\d*\.?\d+)(px|rem|em)\b/g)) {
-      if (Number(w[1]) === 0 || w[0] === "1px") continue;
-      meldungen.push(`${pfad}:${zeileVon(sauber, start + (w.index ?? 0))} Wert statt var(--…): ${w[0]}`);
-    }
+  for (const s of sauber.matchAll(/([^{};]*)([{};])/g)) {
+    if (s[2] !== "{") meldungen.push(...pruefeDeklaration(pfad, sauber, s[1], s.index ?? 0));
   }
 
   const erwartet = pfad.includes("shared/css/bausteine/") ? "b-" : (praefix ?? "");
@@ -67,13 +108,13 @@ export function pruefeHtml(pfad, text) {
   finde(/<script\b([^>]*)>/gi, "<script> ohne src", (m) => !/\ssrc\s*=/i.test(m[1]));
   finde(/<style\b/gi, "<style>");
   finde(/<[a-z][^>]*\sstyle\s*=/gi, "style-Attribut");
+  finde(/<[a-z][^>]*\son[a-z]+\s*=/gi, "on…-Attribut");
+  finde(/\s(?:href|src|action|formaction|xlink:href)\s*=\s*["']?\s*javascript:/gi, "javascript:-URL");
   return meldungen;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const dateien = execFileSync("git", ["ls-files"], { encoding: "utf8" })
-    .split("\n")
-    .filter((p) => p && !p.startsWith("shared/vendor/"));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dateien = dateiliste().filter((p) => !p.startsWith("shared/vendor/"));
   /** @type {Map<string, any>} Ordner mit app.json → deren Inhalt */
   const apps = new Map(
     dateien.filter((p) => p.endsWith("/app.json")).map((p) => [dirname(p), JSON.parse(readFileSync(p, "utf8"))]),

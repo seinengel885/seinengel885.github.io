@@ -134,4 +134,27 @@ describe("pruefeMigration", () => {
     const m = einzeln(`\n\n${bauen({ ohne: ["rls"] })}`);
     expect(m[0].startsWith(`${pfad}:3 `)).toBe(true);
   });
+  it("erfasst create table ohne Schema und mit if not exists", () => {
+    const ohneSchema = bauen().replaceAll("public.", "").replace("alter table vorlage_x enable", "alter table vorlage_x enable");
+    expect(einzeln(ohneSchema)).toEqual([]);
+    expect(einzeln(ohneSchema.replace("create table", "create table if not exists").replace(/enable row level security;/, ";"))).toEqual(["supabase/migrations/20261205000000_a.sql:1 vorlage_x: enable row level security fehlt"]);
+    expect(einzeln("create table vorlage_y (id uuid);")[0]).toMatch(/vorlage_y/);
+  });
+  it("prüft alter table … add column wie create table", () => {
+    const alt = (/** @type {string} */ add, /** @type {string} */ rest = "") =>
+      einzeln(`alter table public.vorlage_x ${add};\n${rest}`);
+    const gut = "comment on column public.vorlage_x.d is 'jsonb: Form';";
+    expect(alt("add column d jsonb", gut)).toEqual([]);
+    expect(alt("add column d jsonb", "")[0]).toMatch(/Spaltenkommentar fehlt: d/);
+    expect(alt("add column d jsonb", "comment on column public.vorlage_x.d is 'Form';")[0]).toMatch(/jsonb:/);
+    expect(alt("add column d timestamp", "comment on column public.vorlage_x.d is 'x';")[0]).toMatch(/Zeitzone/);
+    expect(alt("add column D text", "comment on column public.vorlage_x.D is 'x';")[0]).toMatch(/snake_case/);
+    const fk = "add column d uuid references public.vorlage_y(id)";
+    const k = "comment on column public.vorlage_x.d is 'x';";
+    expect(alt(fk, k).join("|")).toMatch(/ohne on delete.*ohne Index/);
+    expect(alt(`${fk} on delete cascade`, `${k} create index i on public.vorlage_x (d);`)).toEqual([]);
+    expect(alt("add column a text, add column b text", "comment on column public.vorlage_x.a is 'x'; comment on column public.vorlage_x.b is 'x';")).toEqual([]);
+    expect(alt("add column a text, add column b text", "comment on column public.vorlage_x.a is 'x';")).toHaveLength(1);
+  });
 });
+

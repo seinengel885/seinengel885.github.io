@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { dateiliste } from "./pruefe-dateien.mjs";
 
 const ERSTE_VERSION = 20261204000000;
 const SNAKE = /^[a-z][a-z0-9_]*$/;
@@ -69,6 +69,58 @@ const flach = (/** @type {string} */ s) => s.replace(/\s+/g, " ").trim().toLower
 const escRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
+ * Zerlegt Spalten- und Fremdschlüsselteile (aus create table oder alter table … add).
+ * @param {string[]} teile
+ */
+function liesTeile(teile) {
+  /** @type {{ name: string, def: string }[]} */
+  const spalten = [];
+  /** @type {{ spalten: string[], def: string }[]} */
+  const fremd = [];
+  for (const teil of teile) {
+    const fk = teil.match(/^(?:constraint\s+\S+\s+)?foreign\s+key\s*\(([^)]*)\)\s*(references[\s\S]*)$/i);
+    if (fk) fremd.push({ spalten: fk[1].split(",").map((s) => s.trim()), def: fk[2] });
+    else if (!/^(?:constraint|primary|unique|check|exclude|like)\b/i.test(teil)) {
+      const [, spalte, def] = teil.match(/^("?\w+"?)\s+([\s\S]*)$/) ?? [];
+      if (!spalte) continue;
+      spalten.push({ name: spalte, def: flach(def) });
+      const ref = def.match(/references[\s\S]*$/i);
+      if (ref) fremd.push({ spalten: [spalte], def: ref[0] });
+    }
+  }
+  return { spalten, fremd };
+}
+
+/**
+ * Prüft Spalten und Fremdschlüssel einer Tabelle; `melde` schreibt die Meldung.
+ * @param {{ spalten: { name: string, def: string }[], fremd: { spalten: string[], def: string }[] }} teile
+ * @param {string} tab Regex-Ausdruck für den Tabellennamen
+ * @param {string} text bereinigte Migration
+ * @param {(m: string) => void} melde
+ */
+function pruefeSpaltenUndSchluessel({ spalten, fremd }, tab, text, melde) {
+  for (const s of spalten) {
+    if (!SNAKE.test(s.name)) melde(`Bezeichner nicht snake_case: ${s.name}`);
+    if (/^timestamp\b(?!\s*tz|\s+with\s+time\s+zone)/.test(s.def)) melde(`timestamp ohne Zeitzone: ${s.name}`);
+    const k = text.match(
+      new RegExp(`comment\\s+on\\s+column\\s+${tab}\\.${escRe(s.name)}\\s+is\\s+'((?:[^']|'')*)'`, "i"),
+    )?.[1];
+    if (k === undefined) melde(`Spaltenkommentar fehlt: ${s.name}`);
+    else if (/^jsonb\b/.test(s.def) && !k.includes("jsonb:"))
+      melde(`jsonb-Spalte ohne "jsonb:" im Kommentar: ${s.name}`);
+  }
+  for (const f of fremd) {
+    const kopf = f.spalten[0];
+    if (!/on\s+delete/i.test(f.def)) melde(`Fremdschlüssel ohne on delete: ${kopf}`);
+    const index = new RegExp(
+      `create\\s+(?:unique\\s+)?index\\b[^;]*?\\bon\\s+${tab}\\s*(?:using\\s+\\w+\\s*)?\\(\\s*${escRe(kopf)}\\b`,
+      "i",
+    );
+    if (!index.test(text)) melde(`Fremdschlüssel ohne Index: ${kopf}`);
+  }
+}
+
+/**
  * Prüft die Migration auf die Regeln des App-Fundaments (nur Tabellen im Schema public).
  * @param {string} pfad
  * @param {string} sql
@@ -83,7 +135,7 @@ export function pruefeMigration(pfad, sql, praefixe) {
   /** @type {string[]} */
   const meldungen = [];
 
-  for (const t of text.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?public\.("?\w+"?)\s*\(/gi)) {
+  for (const t of text.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?("?\w+"?)\s*\(/gi)) {
     const name = t[1];
     const zeile = text.slice(0, t.index).split("\n").length;
     const melde = (/** @type {string} */ m) => meldungen.push(`${pfad}:${zeile} ${name}: ${m}`);
@@ -97,21 +149,8 @@ export function pruefeMigration(pfad, sql, praefixe) {
     if (!erlaubt.some((p) => name.startsWith(p))) melde(`Präfix fehlt (erlaubt: ${erlaubt.join(", ")})`);
     if (!SNAKE.test(name)) melde(`Bezeichner nicht snake_case: ${name}`);
 
-    /** @type {{ name: string, def: string }[]} */
-    const spalten = [];
-    /** @type {{ spalten: string[], def: string }[]} */
-    const fremd = [];
-    for (const teil of obersteTeile(koerper)) {
-      const fk = teil.match(/^(?:constraint\s+\S+\s+)?foreign\s+key\s*\(([^)]*)\)\s*(references[\s\S]*)$/i);
-      if (fk) fremd.push({ spalten: fk[1].split(",").map((s) => s.trim()), def: fk[2] });
-      else if (!/^(?:constraint|primary|unique|check|exclude|like)\b/i.test(teil)) {
-        const [, spalte, def] = teil.match(/^("?\w+"?)\s+([\s\S]*)$/) ?? [];
-        if (!spalte) continue;
-        spalten.push({ name: spalte, def: flach(def) });
-        const ref = def.match(/references[\s\S]*$/i);
-        if (ref) fremd.push({ spalten: [spalte], def: ref[0] });
-      }
-    }
+    const teile = liesTeile(obersteTeile(koerper));
+    const { spalten } = teile;
 
     for (const pflicht of protokoll ? ["id", "erstellt_am"] : Object.keys(PFLICHT)) {
       const s = spalten.find((x) => x.name === pflicht);
@@ -120,26 +159,7 @@ export function pruefeMigration(pfad, sql, praefixe) {
       }
     }
 
-    for (const s of spalten) {
-      if (!SNAKE.test(s.name)) melde(`Bezeichner nicht snake_case: ${s.name}`);
-      if (/^timestamp\b(?!\s*tz|\s+with\s+time\s+zone)/.test(s.def)) melde(`timestamp ohne Zeitzone: ${s.name}`);
-      const k = text.match(
-        new RegExp(`comment\\s+on\\s+column\\s+${tab}\\.${escRe(s.name)}\\s+is\\s+'((?:[^']|'')*)'`, "i"),
-      )?.[1];
-      if (k === undefined) melde(`Spaltenkommentar fehlt: ${s.name}`);
-      else if (/^jsonb\b/.test(s.def) && !k.includes("jsonb:"))
-        melde(`jsonb-Spalte ohne "jsonb:" im Kommentar: ${s.name}`);
-    }
-
-    for (const f of fremd) {
-      const kopf = f.spalten[0];
-      if (!/on\s+delete/i.test(f.def)) melde(`Fremdschlüssel ohne on delete: ${kopf}`);
-      const index = new RegExp(
-        `create\\s+(?:unique\\s+)?index\\b[^;]*?\\bon\\s+${tab}\\s*(?:using\\s+\\w+\\s*)?\\(\\s*${escRe(kopf)}\\b`,
-        "i",
-      );
-      if (!index.test(text)) melde(`Fremdschlüssel ohne Index: ${kopf}`);
-    }
+    pruefeSpaltenUndSchluessel(teile, tab, text, melde);
 
     if (!new RegExp(`alter\\s+table\\s+${tab}\\s+enable\\s+row\\s+level\\s+security`, "i").test(text)) {
       melde("enable row level security fehlt");
@@ -156,11 +176,23 @@ export function pruefeMigration(pfad, sql, praefixe) {
 
     if (!protokoll && !new RegExp(`kern_verlauf_an\\s*\\(\\s*'${tab}'`, "i").test(text)) melde("kern_verlauf_an fehlt");
   }
+  for (const a of text.matchAll(
+    /alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\.)?("?\w+"?)\s+(add\b[^;]*)/gi,
+  )) {
+    const name = a[1];
+    const zeile = text.slice(0, a.index).split("\n").length;
+    const teile = obersteTeile(a[2])
+      .map((t) => t.replace(/^add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?/i, ""))
+      .filter((t) => !/^(?:constraint|primary|unique|check|exclude)\b/i.test(t) || /foreign\s+key/i.test(t));
+    pruefeSpaltenUndSchluessel(liesTeile(teile), `(?:public\\.)?${escRe(name)}`, text, (m) =>
+      meldungen.push(`${pfad}:${zeile} ${name}: ${m}`),
+    );
+  }
   return meldungen;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const dateien = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n");
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dateien = dateiliste();
   const praefixe = dateien
     .filter((p) => p.endsWith("/app.json"))
     .map((p) => JSON.parse(readFileSync(p, "utf8")).praefix)

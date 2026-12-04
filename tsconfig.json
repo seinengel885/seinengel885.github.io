@@ -15,6 +15,7 @@
     "_vorlage/**/*",
     "tools/pruefe-*.mjs",
     "tools/check.mjs",
+    "tools/e2e-setup.mjs",
     "tools/vorschau-app.mjs",
     "tools/neue-app.mjs",
     ".claude/hooks/**/*",

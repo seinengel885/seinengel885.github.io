@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { dateiliste } from "./pruefe-dateien.mjs";
 
 const JWT = /eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]*/g;
 
@@ -37,6 +38,9 @@ export function pruefeText(quelle, text, begriffe) {
   if (/sb_secret_[\w-]{10,}/.test(text)) meldungen.push(`${quelle} geheimer Schlüssel (sb_secret)`);
   if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text))
     meldungen.push(`${quelle} geheimer Schlüssel (privater Schlüssel)`);
+  if (/\bsbp_[0-9a-f]{20,}/.test(text)) meldungen.push(`${quelle} geheimer Schlüssel (Supabase-Zugangstoken)`);
+  if (/VAPID_PRIVATE_KEY["']?\s*[=:]\s*["']?[\w-]{40,}/i.test(text))
+    meldungen.push(`${quelle} geheimer Schlüssel (privater VAPID-Schlüssel)`);
   if (enthaeltAdminJwt(text)) meldungen.push(`${quelle} geheimer Schlüssel (JWT mit service_role)`);
   return meldungen;
 }
@@ -53,16 +57,15 @@ export function ladeBegriffe(env) {
     .split("\n")
     .map((zeile) => zeile.trim().toLowerCase())
     .filter((zeile) => zeile && !zeile.startsWith("#"));
-  return { begriffe, fehlt: false };
+  return { begriffe, fehlt: begriffe.length === 0 };
 }
 
 /** @param {string[]} begriffe */
 function pruefeDateien(begriffe) {
-  const pfade = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", maxBuffer: 1 << 28 })
-    .split("\0")
-    .filter((p) => p && !p.startsWith("shared/vendor/") && p !== "package-lock.json" && existsSync(p));
+  const pfade = dateiliste().filter((p) => !p.startsWith("shared/vendor/") && p !== "package-lock.json");
   const meldungen = [];
   for (const pfad of pfade) {
+    meldungen.push(...pruefeText(`${pfad} (Dateipfad)`, pfad, begriffe));
     const daten = readFileSync(pfad);
     if (daten.includes(0)) continue;
     const zeilen = daten.toString("utf8").split("\n");
@@ -94,7 +97,7 @@ function pruefeCommits(begriffe) {
     });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { begriffe, fehlt } = ladeBegriffe(process.env);
   if (fehlt && process.env.CI === "true") {
     console.log("Secret PRIVAT_WORTLISTE fehlt");
