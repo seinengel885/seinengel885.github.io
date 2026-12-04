@@ -1,0 +1,22 @@
+{
+  "name": "app-fundament",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "test": "vitest run --reporter=dot",
+    "e2e": "playwright test --trace off",
+    "lint": "biome check .",
+    "typen": "tsc --noEmit -p .",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "happy-dom": "21.0.4",
+    "jscpd": "^4",
+    "@playwright/test": "1.63.0",
+    "web-push": "4.0.0"
+  }
+}
