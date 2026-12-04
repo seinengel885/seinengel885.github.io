@@ -82,12 +82,15 @@ describe("entscheideSql", () => {
       "create or replace function public.vorlage_f() returns trigger language plpgsql as $$ begin new.a := 1; return new; end $$",
       "create function public.vorlage_g() returns int language sql as $body$ select 1 $body$",
       "select public.vorlage_g()",
+      "select kern_verlauf_an('public.vorlage_e')",
+      "select now(), lower(titel), jsonb_build_object('a', 1), to_char(now(), 'x') from public.vorlage_e",
+      "update public.vorlage_e set a = vorlage_f(1), b = date_trunc('day', now()) where id = '1'",
+      "insert into public.vorlage_e (titel, b) values ('a', gen_random_uuid())",
       "explain (analyze) select 1",
       "explain analyse select 1",
       "create table vorlage_x (id int, b int generated always as (id) stored)",
       "create trigger t before insert on public.vorlage_e for each row execute function public.vorlage_f()",
       "select kern_verlauf_an('public.vorlage_e')",
-      "select public.kern_verlauf_an('vorlage_e')",
     ];
     for (const sql of frei) expect(entscheideSql(sql, P).frage, sql).toBe(false);
   });
@@ -206,5 +209,39 @@ describe("entscheideSql", () => {
       false,
     );
     expect(entscheideSql("with x as (select 1) select * from x", P).frage).toBe(false);
+  });
+  it("fragt bei public-Funktionen mit Schreibwirkung, außer mit erlaubtem Präfix", () => {
+    for (const sql of [
+      "select public.docs_merge('a', 'b', 'c', '{}'::jsonb)",
+      "select docs_merge('a', 'b', 'c', '{}')",
+      "select guard_signup()",
+      "select 1, kern_verlauf_an('public.vorlage_e')",
+      "select * from kern_verlauf_an('public.vorlage_e')",
+      "select public.kern_verlauf_an('public.vorlage_e')",
+      "select kern_verlauf_an('vorlage_e')",
+      "select kern_verlauf_an('public.vorlage_e', 'x')",
+      "update public.vorlage_e set a = docs_merge('a', 'b', 'c', '{}') where id = '1'",
+      "insert into public.vorlage_e (a) values (docs_track(1))",
+      "delete from public.vorlage_e where id = docs_track(1)",
+      "insert into vorlage_e (a) select set_config('role', 'x', false)",
+    ]) {
+      expect(entscheideSql(sql, P).frage, sql).toBe(true);
+    }
+  });
+  it("fragt bei Richtlinien für anon/public, mit true oder ohne private.is_allowed()", () => {
+    const ist = "((select private.is_allowed()))";
+    const pol = (/** @type {string} */ rest) => `create policy p on public.vorlage_e ${rest}`;
+    expect(entscheideSql(pol(`for all to authenticated using ${ist} with check ${ist}`), P).frage).toBe(false);
+    for (const rest of [
+      `for all to anon using ${ist}`,
+      `for all to authenticated, anon using ${ist}`,
+      `for all to public using ${ist}`,
+      "for all to authenticated using (true)",
+      `for all to authenticated using ${ist} with check ( true )`,
+      "for select to authenticated using (auth.uid() is not null)",
+      "for all using (true)",
+    ]) {
+      expect(entscheideSql(pol(rest), P).frage, rest).toBe(true);
+    }
   });
 });

@@ -11,6 +11,9 @@ const ERLAUBT_MIT_ZIEL = [
 ];
 const SPERRLISTE =
   /^(?:set_config|setval|pg_reload_conf|pg_terminate_backend|pg_cancel_backend|lo_\w*|dblink\w*|pg_read_\w*|pg_write_\w*|pg_ls_\w*|pg_file_\w*|\w*copy\w*)$/;
+// Gängige pg_catalog-Funktionen mit Unterstrich; andere Namen der Form `xxx_…` könnten Funktionen aus public sein.
+const BEKANNTE_FUNKTIONEN =
+  /^(?:jsonb?_\w+|to_\w+|array_\w+|regexp_\w+|current_\w+|char_length|split_part|string_agg|row_to_json|date_trunc|date_part|gen_random_uuid|generate_series|pg_typeof|string_to_array|row_number)$/;
 const ERLAUBTE_SCHEMAS = ["public", "pg_catalog"];
 
 /**
@@ -126,17 +129,46 @@ function dropGrund(/** @type {string} */ s) {
 }
 
 /**
- * Ein select ist frei, wenn es nichts anlegt und keine Funktion außerhalb public/pg_catalog oder aus der Sperrliste ruft.
+ * Funktionsaufrufe sind frei, wenn sie aus pg_catalog stammen oder das erlaubte Präfix tragen. Unqualifizierte und
+ * public-Funktionen mit `xxx_`-Namen, die nicht zu den bekannten pg_catalog-Funktionen gehören, fragen
+ * (z. B. docs_merge, kern_verlauf_an in anderer Form).
+ * @param {string} s
+ * @param {string[]} praefixe
+ * @returns {string | null}
+ */
+function aufrufGrund(s, praefixe) {
+  for (const [, name] of s.matchAll(/([a-z_][\w.]*)\s*\(/g)) {
+    const teile = name.split(".");
+    const basis = teile.at(-1) ?? "";
+    if (teile.length > 1 && !ERLAUBTE_SCHEMAS.includes(teile[0])) return `ruft ${name}() aus einem anderen Schema auf`;
+    if (SPERRLISTE.test(basis)) return `ruft ${name}() mit Nebenwirkung auf`;
+    if (teile[0] === "pg_catalog" || BEKANNTE_FUNKTIONEN.test(basis)) continue;
+    if (/^[a-z]+_/.test(basis) && !praefixe.some((p) => basis.startsWith(p))) {
+      return `ruft ${name}() auf, das nicht zu den Präfixen der geänderten App gehört`;
+    }
+  }
+  return null;
+}
+
+/**
+ * @param {string} s
+ * @param {string[]} praefixe
+ * @returns {string | null}
+ */
+function selectGrund(s, praefixe) {
+  if (/\binto\b/.test(s)) return "select … into legt eine Tabelle an";
+  return aufrufGrund(s, praefixe);
+}
+
+/**
+ * Eine Richtlinie muss auf angemeldete Personen und private.is_allowed() begrenzt sein.
  * @param {string} s
  * @returns {string | null}
  */
-function selectGrund(s) {
-  if (/\binto\b/.test(s)) return "select … into legt eine Tabelle an";
-  for (const [, name] of s.matchAll(/([a-z_][\w.]*)\s*\(/g)) {
-    const teile = name.split(".");
-    if (teile.length > 1 && !ERLAUBTE_SCHEMAS.includes(teile[0])) return `ruft ${name}() aus einem anderen Schema auf`;
-    if (SPERRLISTE.test(teile.at(-1) ?? "")) return `ruft ${name}() mit Nebenwirkung auf`;
-  }
+function richtlinienGrund(s) {
+  if (/\bto\s+[a-z_, ]*\b(?:anon|public)\b(?![.\w])/.test(s)) return "Richtlinie für anon oder public";
+  if (/\b(?:using|with check)\s*\(\s*true\s*\)/.test(s)) return "Richtlinie ohne Einschränkung (true)";
+  if (!/private\.is_allowed\s*\(\s*\)/.test(s)) return "Richtlinie ohne private.is_allowed()";
   return null;
 }
 
@@ -180,18 +212,27 @@ function pruefeAnweisung(s, kontext, praefixe) {
   }
   if (/^show\b/.test(s)) return null;
   if (/^select\b/.test(s)) {
-    const verlauf = /^select (?:public\.)?kern_verlauf_an\s*\(\s*'§(\d+)'\s*(?:,[^()]*)?\)$/.exec(s);
-    return verlauf ? zielGrund(literale[Number(verlauf[1])] ?? "", praefixe) : selectGrund(s);
+    const verlauf = /^select kern_verlauf_an\s*\(\s*'§(\d+)'\s*\)$/.exec(s);
+    const tabelle = verlauf ? literale[Number(verlauf[1])] : "";
+    if (verlauf && tabelle.toLowerCase().startsWith("public.")) return zielGrund(tabelle, praefixe);
+    return selectGrund(s, praefixe);
   }
   if (/^with\b/.test(s)) {
-    if (!/\b(?:insert|update|delete)\b/.test(s)) return selectGrund(s);
+    if (!/\b(?:insert|update|delete)\b/.test(s)) return selectGrund(s, praefixe);
     return `ändert oder ${/\bdelete\b/.test(s) ? "löscht endgültig " : "überschreibt "}Daten innerhalb von with`;
   }
   const update = new RegExp(String.raw`^update (?:only )?${NAME}`).exec(s);
-  if (update) return zielGrund(update[1], praefixe) ?? whereGrund(s, zerlege(update[1]).objekt, "ändert");
+  if (update)
+    return (
+      zielGrund(update[1], praefixe) ?? whereGrund(s, zerlege(update[1]).objekt, "ändert") ?? aufrufGrund(s, praefixe)
+    );
   const loeschen = new RegExp(String.raw`^delete from (?:only )?${NAME}`).exec(s);
   if (loeschen)
-    return zielGrund(loeschen[1], praefixe) ?? whereGrund(s, zerlege(loeschen[1]).objekt, "löscht endgültig");
+    return (
+      zielGrund(loeschen[1], praefixe) ??
+      whereGrund(s, zerlege(loeschen[1]).objekt, "löscht endgültig") ??
+      aufrufGrund(s, praefixe)
+    );
   const aendern = new RegExp(String.raw`^alter table (?:if exists )?(?:only )?${NAME}\s+([\s\S]*)$`).exec(s);
   if (aendern) {
     const nurAdd = aendern[2]
@@ -207,7 +248,10 @@ function pruefeAnweisung(s, kontext, praefixe) {
   if (/^create (?:or replace )?function\b/.test(s)) return funktionGrund(s, kontext, praefixe);
   for (const muster of ERLAUBT_MIT_ZIEL) {
     const treffer = muster.exec(s);
-    if (treffer) return zielGrund(treffer.at(-1) ?? "", praefixe);
+    if (!treffer) continue;
+    const ziel = zielGrund(treffer.at(-1) ?? "", praefixe);
+    if (ziel || !/^(?:insert|create policy)/.test(s)) return ziel;
+    return s.startsWith("insert") ? aufrufGrund(s, praefixe) : richtlinienGrund(s);
   }
   if (/^(?:grant|revoke)\b/.test(s)) return "ändert Rechte";
   if (/^do\b/.test(s)) return "führt einen do-Block aus";
