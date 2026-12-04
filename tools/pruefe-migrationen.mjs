@@ -1,0 +1,175 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const ERSTE_VERSION = 20261204000000;
+const SNAKE = /^[a-z][a-z0-9_]*$/;
+const POLITIK = "(select private.is_allowed())";
+
+const PFLICHT = {
+  id: /^uuid primary key default gen_random_uuid\(\)$/,
+  erstellt_am: /^timestamptz not null default now\(\)$/,
+  geaendert_am: /^timestamptz not null default now\(\)$/,
+  geaendert_von: /^uuid default auth\.uid\(\)$/,
+};
+
+/** Blendet Kommentare aus (Zeilen bleiben erhalten); Zeichenketten bleiben unberührt. */
+function ohneKommentare(/** @type {string} */ sql) {
+  let aus = "";
+  for (let i = 0; i < sql.length; i++) {
+    if (sql[i] === "'") {
+      let j = i + 1;
+      while (j < sql.length && !(sql[j] === "'" && sql[j + 1] !== "'")) j += sql[j] === "'" ? 2 : 1;
+      aus += sql.slice(i, j + 1);
+      i = j;
+    } else if (sql.startsWith("--", i)) {
+      while (i < sql.length && sql[i] !== "\n") i++;
+      aus += "\n";
+    } else if (sql.startsWith("/*", i)) {
+      const ende = sql.indexOf("*/", i + 2);
+      const stueck = sql.slice(i, ende < 0 ? sql.length : ende + 2);
+      aus += stueck.replace(/[^\n]/g, " ");
+      i += stueck.length - 1;
+    } else aus += sql[i];
+  }
+  return aus;
+}
+
+/** Teilt an Kommas der obersten Klammerebene. */
+function obersteTeile(/** @type {string} */ s) {
+  const teile = [];
+  let tiefe = 0;
+  let start = 0;
+  let inText = false;
+  for (let i = 0; i < s.length; i++) {
+    const z = s[i];
+    if (z === "'") inText = !inText;
+    else if (!inText && z === "(") tiefe++;
+    else if (!inText && z === ")") tiefe--;
+    else if (!inText && z === "," && tiefe === 0) {
+      teile.push(s.slice(start, i));
+      start = i + 1;
+    }
+  }
+  teile.push(s.slice(start));
+  return teile.map((t) => t.trim()).filter(Boolean);
+}
+
+/** Findet den Klammerkörper ab der öffnenden Klammer an Position `von`. */
+function klammerKoerper(/** @type {string} */ s, /** @type {number} */ von) {
+  let tiefe = 0;
+  for (let i = von; i < s.length; i++) {
+    if (s[i] === "(") tiefe++;
+    else if (s[i] === ")" && --tiefe === 0) return s.slice(von + 1, i);
+  }
+  return s.slice(von + 1);
+}
+
+const flach = (/** @type {string} */ s) => s.replace(/\s+/g, " ").trim().toLowerCase();
+const escRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Prüft die Migration auf die Regeln des App-Fundaments (nur Tabellen im Schema public).
+ * @param {string} pfad
+ * @param {string} sql
+ * @param {string[]} [praefixe] erlaubte Tabellenpräfixe zusätzlich zu `kern_`
+ * @returns {string[]}
+ */
+export function pruefeMigration(pfad, sql, praefixe = ["vorlage_"]) {
+  const version = Number(pfad.split("/").pop()?.match(/^\d+/)?.[0] ?? 0);
+  if (version < ERSTE_VERSION) return [];
+  const text = ohneKommentare(sql);
+  const erlaubt = ["kern_", ...praefixe];
+  /** @type {string[]} */
+  const meldungen = [];
+
+  for (const t of text.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?public\.("?\w+"?)\s*\(/gi)) {
+    const name = t[1];
+    const zeile = text.slice(0, t.index).split("\n").length;
+    const melde = (/** @type {string} */ m) => meldungen.push(`${pfad}:${zeile} ${name}: ${m}`);
+    const tab = `(?:public\\.)?${escRe(name)}`;
+    const koerper = klammerKoerper(text, (t.index ?? 0) + t[0].length - 1);
+
+    const tabKommentar = text.match(new RegExp(`comment\\s+on\\s+table\\s+${tab}\\s+is\\s+'((?:[^']|'')*)'`, "i"))?.[1];
+    const protokoll = tabKommentar?.startsWith("Protokoll:") ?? false;
+    if (tabKommentar === undefined) melde("Tabellenkommentar fehlt");
+
+    if (!erlaubt.some((p) => name.startsWith(p))) melde(`Präfix fehlt (erlaubt: ${erlaubt.join(", ")})`);
+    if (!SNAKE.test(name)) melde(`Bezeichner nicht snake_case: ${name}`);
+
+    /** @type {{ name: string, def: string }[]} */
+    const spalten = [];
+    /** @type {{ spalten: string[], def: string }[]} */
+    const fremd = [];
+    for (const teil of obersteTeile(koerper)) {
+      const fk = teil.match(/^(?:constraint\s+\S+\s+)?foreign\s+key\s*\(([^)]*)\)\s*(references[\s\S]*)$/i);
+      if (fk) fremd.push({ spalten: fk[1].split(",").map((s) => s.trim()), def: fk[2] });
+      else if (!/^(?:constraint|primary|unique|check|exclude|like)\b/i.test(teil)) {
+        const [, spalte, def] = teil.match(/^("?\w+"?)\s+([\s\S]*)$/) ?? [];
+        if (!spalte) continue;
+        spalten.push({ name: spalte, def: flach(def) });
+        const ref = def.match(/references[\s\S]*$/i);
+        if (ref) fremd.push({ spalten: [spalte], def: ref[0] });
+      }
+    }
+
+    for (const pflicht of protokoll ? ["id", "erstellt_am"] : Object.keys(PFLICHT)) {
+      const s = spalten.find((x) => x.name === pflicht);
+      if (!s || !PFLICHT[/** @type {keyof typeof PFLICHT} */ (pflicht)].test(s.def)) {
+        melde(`Pflichtspalte fehlt oder weicht ab: ${pflicht}`);
+      }
+    }
+
+    for (const s of spalten) {
+      if (!SNAKE.test(s.name)) melde(`Bezeichner nicht snake_case: ${s.name}`);
+      if (/^timestamp\b(?!\s*tz|\s+with\s+time\s+zone)/.test(s.def)) melde(`timestamp ohne Zeitzone: ${s.name}`);
+      const k = text.match(
+        new RegExp(`comment\\s+on\\s+column\\s+${tab}\\.${escRe(s.name)}\\s+is\\s+'((?:[^']|'')*)'`, "i"),
+      )?.[1];
+      if (k === undefined) melde(`Spaltenkommentar fehlt: ${s.name}`);
+      else if (/^jsonb\b/.test(s.def) && !k.includes("jsonb:"))
+        melde(`jsonb-Spalte ohne "jsonb:" im Kommentar: ${s.name}`);
+    }
+
+    for (const f of fremd) {
+      const kopf = f.spalten[0];
+      if (!/on\s+delete/i.test(f.def)) melde(`Fremdschlüssel ohne on delete: ${kopf}`);
+      const index = new RegExp(
+        `create\\s+(?:unique\\s+)?index\\b[^;]*?\\bon\\s+${tab}\\s*(?:using\\s+\\w+\\s*)?\\(\\s*${escRe(kopf)}\\b`,
+        "i",
+      );
+      if (!index.test(text)) melde(`Fremdschlüssel ohne Index: ${kopf}`);
+    }
+
+    if (!new RegExp(`alter\\s+table\\s+${tab}\\s+enable\\s+row\\s+level\\s+security`, "i").test(text)) {
+      melde("enable row level security fehlt");
+    }
+
+    const richtlinien = text
+      .split(";")
+      .filter((a) => new RegExp(`^\\s*create\\s+policy\\b[^;]*?\\son\\s+${tab}\\s`, "i").test(`${a} `));
+    if (richtlinien.length === 0) {
+      if (!tabKommentar?.includes("ohne Richtlinie:")) melde("Richtlinie fehlt");
+    } else if (richtlinien.some((r) => !flach(r).includes(POLITIK))) {
+      melde(`Richtlinie ohne ${POLITIK}`);
+    }
+
+    if (!new RegExp(`kern_verlauf_an\\s*\\(\\s*'${tab}'`, "i").test(text)) melde("kern_verlauf_an fehlt");
+  }
+  return meldungen;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dateien = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n");
+  const praefixe = dateien
+    .filter((p) => p.endsWith("/app.json"))
+    .map((p) => JSON.parse(readFileSync(p, "utf8")).praefix)
+    .filter(Boolean);
+  const meldungen = dateien
+    .filter((p) => /^supabase\/migrations\/.+\.sql$/.test(p))
+    .flatMap((p) => pruefeMigration(p, readFileSync(p, "utf8"), praefixe));
+  if (meldungen.length) {
+    console.log(meldungen.join("\n"));
+    process.exitCode = 1;
+  }
+}
