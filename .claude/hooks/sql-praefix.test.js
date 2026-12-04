@@ -86,6 +86,13 @@ describe("entscheideSql", () => {
     ];
     for (const sql of frei) expect(entscheideSql(sql, P).frage, sql).toBe(false);
   });
+  it("lässt enable/force row level security im eigenen Präfix durch", () => {
+    expect(entscheideSql("alter table public.vorlage_e enable row level security", P).frage).toBe(false);
+    expect(entscheideSql("alter table vorlage_e force row level security", P).frage).toBe(false);
+    expect(entscheideSql("alter table public.docs enable row level security", P).frage).toBe(true);
+    expect(entscheideSql("alter table public.vorlage_e disable row level security", P).frage).toBe(true);
+    expect(entscheideSql("alter table public.vorlage_e enable row level security, rename to x", P).frage).toBe(true);
+  });
   it("fragt bei unpassenden Zielen der Freigabeliste", () => {
     expect(entscheideSql("select kern_verlauf_an('public.docs')", P).frage).toBe(true);
     expect(entscheideSql("create index i on public.docs (id)", P).frage).toBe(true);

@@ -150,8 +150,12 @@ function pruefeAnweisung(s, literale, praefixe) {
     return zielGrund(loeschen[1], praefixe) ?? whereGrund(s, zerlege(loeschen[1]).objekt, "löscht endgültig");
   const aendern = new RegExp(String.raw`^alter table (?:if exists )?(?:only )?${NAME}\s+([\s\S]*)$`).exec(s);
   if (aendern) {
-    const nurAdd = aendern[2].split(/,(?![^(]*\))/).every((t) => /^\s*add\b/.test(t));
-    return zielGrund(aendern[1], praefixe) ?? (nurAdd ? null : "ändert eine Tabelle über add hinaus");
+    const nurAdd = aendern[2]
+      .split(/,(?![^(]*\))/)
+      .every((t) => /^\s*(?:add\b|(?:enable|force) row level security\s*$)/.test(t));
+    return (
+      zielGrund(aendern[1], praefixe) ?? (nurAdd ? null : "ändert eine Tabelle über add und row level security hinaus")
+    );
   }
   const spalte = new RegExp(String.raw`^comment on column ${SPALTENNAME}`).exec(s);
   if (spalte) return zielGrund(spalte[1].replace(/\.[^.]+$/, ""), praefixe);
