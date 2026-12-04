@@ -1,0 +1,18 @@
+{
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "double" } },
+  "files": {
+    "includes": [
+      "shared/js/**",
+      "shared/css/**",
+      "_vorlage/**",
+      "tools/pruefe-*.mjs",
+      "tools/check.mjs",
+      "tools/vorschau-app.mjs",
+      "tools/neue-app.mjs",
+      ".claude/hooks/**",
+      "supabase/functions/**",
+      "*.config.js"
+    ]
+  }
+}

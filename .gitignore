@@ -1,3 +1,6 @@
 tools/.backup.env
 .env
 node_modules/
+.privat-wortliste.txt
+test-results/
+playwright-report/
