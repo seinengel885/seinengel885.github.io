@@ -144,9 +144,9 @@ expect(pruefeMigration("supabase/migrations/20261205000000_a.sql", gut)).toEqual
 ```js
 expect(pruefeText("a.js:1","Hallo Erika",["erika"])).toEqual(["a.js:1 persönlicher Begriff „erika“"]);
 expect(pruefeText("a.js:1","Amerikaner",["erika"])).toEqual([]);           // nur ganze Wörter
-expect(pruefeText("a.js:1","sb_secret_abcdefghijklmnop1234",[])[0]).toMatch(/Schlüssel/);
-expect(pruefeText("a.js:1","-----BEGIN PRIVATE KEY-----",[])[0]).toMatch(/Schlüssel/);
-expect(pruefeText("a.js:1","eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.x",[])[0]).toMatch(/Schlüssel/);
+expect(pruefeText("a.js:1","sb_"+"secret_abcdefghijklmnop1234",[])[0]).toMatch(/Schlüssel/);
+expect(pruefeText("a.js:1","-----BEGIN "+"PRIVATE KEY-----",[])[0]).toMatch(/Schlüssel/);
+expect(pruefeText("a.js:1","eyJhbGciOiJIUzI1NiJ9."+"eyJyb2xlIjoic2VydmljZV9yb2xlIn0.x",[])[0]).toMatch(/Schlüssel/);
 expect(ladeBegriffe({}).fehlt).toBe(true);
 ```
 (Die Testbegriffe sind erfunden.) Wortgrenzen Unicode-fähig (`(?<![\p{L}\p{N}])…(?![\p{L}\p{N}])`, Flag `iu`).
