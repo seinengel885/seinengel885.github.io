@@ -37,4 +37,4 @@ input.klein{font-size:16px!important;transform:scale(0.8438);transform-origin:le
 - `alert/confirm/prompt` gehen in Artefakten nicht → Bestätigung in der Seite (z. B. „Löschen…“ → „Endgültig löschen? Löschen / Abbrechen“).
 - Der Nutzer will einheitliche Emojis (Noto Color Emoji) auch unter Windows (ToDos).
 
-**PWA:** `alert/confirm/prompt`-Verbot und 16-px-Regel gelten auch in der Home-Bildschirm-App (Auto-Zoom). Statt `maximum-scale=1` zuerst prüfen, ob 16 px reicht (Viewport-Meta der Seite beachten).
+**PWA:** `alert/confirm/prompt` funktionieren dort technisch; als Gestaltungsregel bleibt die Bestätigung in der Seite (einheitlicher Look, kein System-Dialog). Die 16-px-Regel gilt weiter (Auto-Zoom). Die Aussage „`maximum-scale=1` verhindert nur den Auto-Zoom, Pinch-Zoom bleibt“ gilt für Safari-Tabs; in der Home-Bildschirm-App sperrt WebKit damit vermutlich auch Pinch-Zoom (Barrierefreiheit) – auf dem Gerät bestätigen. Daher in der PWA kein `maximum-scale=1`, sondern 16 px (bei Bedarf `scale()`).

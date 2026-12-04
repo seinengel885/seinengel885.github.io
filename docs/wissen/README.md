@@ -1,6 +1,6 @@
 # Wissen: Erfahrungswissen für Oberflächen
 
-Erprobte Regeln aus echten Schleifen (Drag & Drop, iPhone-Viewport/Popover, Eingabefelder auf iOS, Datenbank, Testen im Headless-Browser). Gilt für Claude-Artefakte und – mit den „**PWA:**“-Hinweisen – für die eigene App auf dem Home-Bildschirm. Vor Arbeit an der Oberfläche zuerst `grundregeln.md`, dann nur die passenden Bausteine lesen.
+Erprobte Regeln aus echten Schleifen (Drag & Drop, iPhone-Viewport/Popover, Eingabefelder auf iOS, Datenbank, Testen im Headless-Browser). Gilt für Claude-Artefakte und – mit den „**PWA:**“-Hinweisen – für die eigene App auf dem Home-Bildschirm. Es ergänzt die Plattform-Skills (artifact-design, artifact-capabilities), ersetzt sie nicht. Vor Arbeit an der Oberfläche zuerst `grundregeln.md`, dann nur die passenden Bausteine lesen.
 
 | Datei | Laden, wenn … |
 |---|---|
