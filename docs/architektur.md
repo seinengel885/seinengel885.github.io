@@ -16,6 +16,10 @@ UI (`main.js`, DOM-Module) → `quelle.js` → `tabelle.js` → Supabase (echt) 
 - Änderungen anderer Geräte kommen per Realtime (`postgres_changes`) in `tabelle.js` an.
 - Tabellen: Präfix je App (`app.json`), Gemeinsames `kern_…`; jede Änderung landet alt in `kern_verlauf`.
 
+## Datenbank
+- Neue Tabellen haben keine Standardrechte für `anon`, `authenticated` und `service_role`; jede Tabelle braucht in einer Migration `revoke all … from anon, authenticated` und `grant … to authenticated` (bei „ohne Richtlinie“ gar keinen grant; nie an `anon`/`public`). `pruefe-migrationen` prüft das.
+- Rauchprobe immer als `authenticated` (`set local role authenticated` + `request.jwt.claims`), nie als Besitzerrolle.
+
 ## Version
 `shared/version.js` (`SITE_VERSIONEN`: `nr`, `stand`, `was`) und `shared/footer.js` zeigen „Version nr“ in der Fußzeile jeder Seite; ein Tipp klappt die letzten fünf Änderungen auf. So sieht man, ob GitHub Pages schon ausgeliefert hat.
 

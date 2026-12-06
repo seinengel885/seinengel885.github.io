@@ -213,15 +213,69 @@ export function pruefeMigration(pfad, sql, praefixe) {
   return meldungen;
 }
 
+/**
+ * Prüft die Tabellenrechte über alle Migrationen: Supabase vergibt keine Standardrechte, daher braucht jede Tabelle
+ * `revoke all … from anon, authenticated` und `grant … to authenticated` (oder „ohne Richtlinie“ und gar keinen grant).
+ * @param {{ pfad: string, sql: string }[]} dateien
+ * @returns {string[]}
+ */
+export function pruefeRechte(dateien) {
+  const version = (/** @type {string} */ p) => Number(p.split("/").pop()?.match(/^\d+/)?.[0] ?? 0);
+  const neu = dateien
+    .filter((d) => version(d.pfad) >= ERSTE_VERSION)
+    .map((d) => ({ pfad: d.pfad, text: ohneKommentare(d.sql) }));
+  const alles = neu.map((d) => d.text).join("\n");
+  const bezeichner = (/** @type {string} */ s) =>
+    s
+      .trim()
+      .replace(/^public\./i, "")
+      .replace(/"/g, "");
+  const ziele = (/** @type {RegExp} */ re) =>
+    [...alles.matchAll(re)].map((m) => ({
+      tabellen: m[1].split(",").map(bezeichner),
+      rollen: m[2].split(",").map((r) => r.trim().toLowerCase()),
+    }));
+  const revokes = ziele(/revoke\s+all(?:\s+privileges)?\s+on\s+(?:table\s+)?([^;]*?)\s+from\s+([^;]*)/gi);
+  const grants = ziele(/grant\s+(?!.*\bon\s+function\b)[^;]*?\bon\s+(?:table\s+)?([^;]*?)\s+to\s+([^;]*)/gi);
+  /** @type {string[]} */
+  const meldungen = [];
+  for (const g of grants) {
+    for (const r of g.rollen.filter((x) => x === "anon" || x === "public")) {
+      meldungen.push(`grant an ${r} nicht erlaubt: ${g.tabellen.join(", ")}`);
+    }
+  }
+  for (const d of neu) {
+    for (const t of d.text.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?("?\w+"?)\s*\(/gi)) {
+      const name = bezeichner(t[1]);
+      const hat = (/** @type {{ tabellen: string[], rollen: string[] }[]} */ liste, /** @type {string} */ rolle) =>
+        liste.some((x) => x.tabellen.includes(name) && x.rollen.includes(rolle));
+      const kommentar = alles.match(
+        new RegExp(`comment\\s+on\\s+table\\s+(?:public\\.)?${escRe(name)}\\s+is\\s+'((?:[^']|'')*)'`, "i"),
+      )?.[1];
+      const ohneRichtlinie = kommentar?.includes("ohne Richtlinie") ?? false;
+      const grantAuth = hat(grants, "authenticated");
+      const m = (/** @type {string} */ s) => meldungen.push(`${d.pfad} ${name}: ${s}`);
+      if (!hat(revokes, "anon") || !hat(revokes, "authenticated")) m("revoke all … from anon, authenticated fehlt");
+      if (ohneRichtlinie && grantAuth) m("Tabelle „ohne Richtlinie“ darf keinen grant an authenticated haben");
+      else if (!ohneRichtlinie && !grantAuth) m("grant … to authenticated fehlt");
+    }
+  }
+  return meldungen;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dateien = dateiliste();
   const praefixe = dateien
     .filter((p) => p.endsWith("/app.json"))
     .map((p) => JSON.parse(readFileSync(p, "utf8")).praefix)
     .filter(Boolean);
-  const meldungen = dateien
+  const migrationen = dateien
     .filter((p) => /^supabase\/migrations\/.+\.sql$/.test(p))
-    .flatMap((p) => pruefeMigration(p, readFileSync(p, "utf8"), praefixe));
+    .map((p) => ({ pfad: p, sql: readFileSync(p, "utf8") }));
+  const meldungen = [
+    ...migrationen.flatMap((m) => pruefeMigration(m.pfad, m.sql, praefixe)),
+    ...pruefeRechte(migrationen),
+  ];
   if (meldungen.length) {
     console.log(meldungen.join("\n"));
     process.exitCode = 1;
