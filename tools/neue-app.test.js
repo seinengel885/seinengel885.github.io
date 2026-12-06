@@ -50,8 +50,8 @@ describe("planeNeueApp", () => {
     expect(JSON.parse(text("app.json"))).toEqual({ name: "Probe-App", praefix: "probe_", css: "pb-" });
   });
   it("setzt die App-Kennung und die Ziel-Adresse der Mitteilung", () => {
-    expect(text("main.js")).toContain('app: "probe-app"');
-    expect(text("main.js")).toContain('ziel_url: "/probe-app/"');
+    expect(text("erinnerungen.js")).toContain('app: "probe-app"');
+    expect(text("erinnerungen.js")).toContain('ziel_url: "/probe-app/"');
   });
   it("passt Namen in Seite, Manifest und Kommentaren an, start_url und scope bleiben relativ", () => {
     expect(text("index.html")).toContain("<title>Probe-App</title>");
@@ -103,6 +103,42 @@ describe("planeNeueApp", () => {
   });
   it("lehnt einen vorhandenen Ordner ab", () => {
     expect(() => planeNeueApp({ ...OPT, ordner: "shared" })).toThrow(/vorhanden/);
+  });
+});
+
+describe("planeNeueApp ohne Erinnerungen", () => {
+  const ohne = () => plan({ erinnerungen: false });
+  it("lässt Push-Dateien weg", () => {
+    const pfade = ohne().map((d) => d.pfad);
+    for (const f of ["erinnerungen.js", "sw.js", "sw-logik.js", "sw-logik.test.js", "e2e/erinnerungen.spec.js"]) {
+      expect(pfade).not.toContain(f);
+    }
+    expect(pfade).toContain("main.js");
+  });
+  it("entfernt Import, Aufruf und Marker-Blöcke", () => {
+    const main = String(ohne().find((d) => d.pfad === "main.js")?.inhalt);
+    expect(main).not.toMatch(/erinnerungen/i);
+    expect(main).not.toContain("\n\n\n");
+    for (const d of ohne()) expect(String(d.inhalt)).not.toMatch(/erinnerungen:(anfang|ende)/);
+    const html = String(ohne().find((d) => d.pfad === "index.html")?.inhalt);
+    expect(html).not.toContain("-push");
+    expect(html).toContain('id="pb-liste"');
+  });
+  it("enthält kein push, sw.js oder mitteilen mehr", () => {
+    for (const d of ohne()) if (typeof d.inhalt === "string") expect(d.inhalt).not.toMatch(/push|sw\.js|mitteilen/i);
+  });
+  it("behält Marker und Push-Teile mit Erinnerungen (Standard)", () => {
+    const pfade = plan().map((d) => d.pfad);
+    expect(pfade).toContain("erinnerungen.js");
+    expect(pfade).toContain("sw.js");
+    expect(text("index.html")).toContain("<!-- erinnerungen:anfang -->");
+    expect(text("main.js")).toContain("richteErinnerungenEin(quelle)");
+  });
+  it("meldet übrig gebliebene Push-Bezüge als Fehler (synthetische Wurzel)", () => {
+    const wurzel = mkdtempSync(join(tmpdir(), "neue-app-"));
+    mkdirSync(join(wurzel, "_vorlage"));
+    writeFileSync(join(wurzel, "_vorlage/main.js"), "navigator.serviceWorker.register('sw.js');\n");
+    expect(() => planeNeueApp({ ...OPT, wurzel, erinnerungen: false })).toThrow(/Erinnerungen/);
   });
 });
 
