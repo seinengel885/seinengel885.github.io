@@ -48,6 +48,18 @@ describe("verarbeite", () => {
     expect(d.markiere).toHaveBeenCalledWith("m1", "kein Abo");
   });
 
+  it("Netzfehler bei einem Abo: das andere Abo bekommt die Mitteilung trotzdem", async () => {
+    const d = deps({
+      sende: vi.fn(async (a) => {
+        if (a.id === "a1") throw new Error("Netz weg");
+        return { status: 201 };
+      }),
+    });
+    expect(await verarbeite(d)).toEqual({ gesendet: 1, fehler: 0 });
+    expect(d.sende).toHaveBeenCalledTimes(2);
+    expect(d.markiere).toHaveBeenCalledWith("m1", null);
+  });
+
   it("Netzfehler wird markiert, nächste Mitteilung läuft weiter", async () => {
     const d = deps({
       holeFaellige: vi.fn(async () => [mitteilung("m1"), mitteilung("m2")]),
