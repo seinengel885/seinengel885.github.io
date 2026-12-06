@@ -2,6 +2,7 @@
    Zeit (Europe/Berlin) und kurz, was neu ist. Der oberste Eintrag ist der aktuelle Stand.
    Die Fußzeile zeigt „Version nr“; ein Tipp darauf klappt die letzten Änderungen auf. */
 window.SITE_VERSIONEN = [
+  { nr: 31, stand: "2026-12-06 21:43", was: "Neue Apps wahlweise ohne Erinnerungen; Vorlage: Erinnerungs-Knöpfe in eigenem Modul" },
   { nr: 30, stand: "2026-12-06 21:37", was: "Datums- und Zeitfelder passen auf dem iPhone ins Feld; Anleitungen für neue Apps und Datenbankänderungen; tägliche Sicherung im privaten Repo" },
   { nr: 29, stand: "2026-12-06 14:18", was: "Vorlage: Test-Mitteilung funktioniert wieder" },
   { nr: 28, stand: "2026-12-06 13:39", was: "Neue Vorlage-App mit Erinnerungen per Push; gemeinsame Bausteine und Prüfungen für neue Apps" },
