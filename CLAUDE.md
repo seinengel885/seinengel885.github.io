@@ -39,7 +39,7 @@
 - **Löschen** (`drop table`, `drop column`, `truncate`, `delete` ohne enge Bedingung): vorher im Klartext schreiben, was gelöscht wird (Tabelle/Spalte, Zahl der Zeilen), warum, und ob eine Sicherung existiert; erst nach Bestätigung.
 - Daten per SQL ja; **Struktur nur mit Migration** (Datei unter `supabase/migrations/` + `apply_migration`, danach Advisors) – Ablauf im Skill `schema-aenderung`.
 - Jede Tabelle: RLS über `private.is_allowed()`, Kommentare an Tabelle und Spalten, Verlauf eingeschaltet.
-- Sicherung auf Zuruf: Dokumente aus `public.docs` (und Fotos) ins private Repo `seinengel885/backups` im Format von `tools/backup.mjs`.
+- Sicherung: täglich per GitHub Actions im privaten Repo `seinengel885/backups` (`.github/workflows/sicherung.yml`: pg_dump + Fotos, mit Wiederherstellungsprobe); auf Zuruf dort „Run workflow“.
 
 ## Vorschau und Live-Gang
 - Claude arbeitet lokal, testet selbst (Playwright; Testserver siehe `docs/wissen/testen.md`).
