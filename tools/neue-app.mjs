@@ -128,7 +128,13 @@ export function planeNeueApp(opt) {
     const ziel = pfad === "e2e/vorlage.spec.js" ? `e2e/${opt.ordner}.spec.js` : pfad;
     if (typeof inhalt !== "string") return { pfad: ziel, inhalt };
     if (pfad === "app.json") {
-      return { pfad: ziel, inhalt: `${JSON.stringify({ name: opt.name, praefix: opt.praefix, css: opt.css })}\n` };
+      // Textersetzung statt JSON.stringify: Format der Vorlage (Biome) bleibt erhalten.
+      /** @type {Record<string, string>} */
+      const werte = { name: opt.name, praefix: opt.praefix, css: opt.css };
+      return {
+        pfad: ziel,
+        inhalt: inhalt.replace(/"(name|praefix|css)": "[^"]*"/g, (_, k) => `"${k}": ${JSON.stringify(werte[k])}`),
+      };
     }
     if (pfad === "manifest.webmanifest") {
       return { pfad: ziel, inhalt: inhalt.replace(/"(name|short_name)": "[^"]*"/g, (_, k) => `"${k}": "${opt.name}"`) };

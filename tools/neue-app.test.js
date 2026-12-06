@@ -48,6 +48,7 @@ describe("planeNeueApp", () => {
   });
   it("schreibt app.json", () => {
     expect(JSON.parse(text("app.json"))).toEqual({ name: "Probe-App", praefix: "probe_", css: "pb-" });
+    expect(text("app.json")).toBe(`{ "name": "Probe-App", "praefix": "probe_", "css": "pb-" }\n`);
   });
   it("setzt die App-Kennung und die Ziel-Adresse der Mitteilung", () => {
     expect(text("erinnerungen.js")).toContain('app: "probe-app"');
