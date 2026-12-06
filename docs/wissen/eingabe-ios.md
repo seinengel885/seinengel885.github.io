@@ -38,3 +38,7 @@ input.klein{font-size:16px!important;transform:scale(0.8438);transform-origin:le
 - Der Nutzer will einheitliche Emojis (Noto Color Emoji) auch unter Windows (ToDos).
 
 **PWA:** `alert/confirm/prompt` funktionieren dort technisch; als Gestaltungsregel bleibt die Bestätigung in der Seite (einheitlicher Look, kein System-Dialog). Die 16-px-Regel gilt weiter (Auto-Zoom). Die Aussage „`maximum-scale=1` verhindert nur den Auto-Zoom, Pinch-Zoom bleibt“ gilt für Safari-Tabs; in der Home-Bildschirm-App sperrt WebKit damit vermutlich auch Pinch-Zoom (Barrierefreiheit) – auf dem Gerät bestätigen. Daher in der PWA kein `maximum-scale=1`, sondern 16 px (bei Bedarf `scale()`).
+
+## Datums- und Zeitfelder (Vorlage, 06.12.2026)
+- `type="date"`/`"datetime-local"` auf dem iPhone: mit nativem Aussehen ignoriert WebKit `min-height` (Feld zu niedrig) und richtet die Breite am Inhalt aus (läuft rechts über den Rand), trotz `width:100%`.
+- Lösung im Baustein `.b-feld`: `appearance:none; display:block; min-width:0; height:var(--tipp)` und `::-webkit-date-and-time-value{text-align:start}`. Die Auswahl öffnet weiter nativ.
