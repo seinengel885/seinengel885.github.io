@@ -79,3 +79,14 @@ test("Demo: Push-Knopf tut nichts Echtes und wirft keinen Fehler", async ({ page
   await expect(page.getByRole("status")).toContainText("Demo");
   expect(fehler).toEqual([]);
 });
+
+test("Erinnerungsfeld so breit und hoch wie das Titelfeld", async ({ page }) => {
+  await page.locator("#vl-neu").click();
+  const titel = await page.getByLabel("Titel").boundingBox();
+  const zeit = page.getByLabel("Erinnerung");
+  // iOS-WebKit braucht appearance:none, sonst zu niedrig und zu breit (Chromium zeigt das nicht).
+  await expect(zeit).toHaveCSS("appearance", "none");
+  const box = await zeit.boundingBox();
+  expect(box?.width).toBeCloseTo(titel?.width ?? 0, 0);
+  expect(box?.height).toBeGreaterThanOrEqual(titel?.height ?? 0);
+});
