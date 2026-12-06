@@ -1,0 +1,169 @@
+// Erzeugt per Supabase MCP generate_typescript_types (Hilfstypen am Ende gekürzt); nach jeder Migration neu erzeugen.
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  public: {
+    Tables: {
+      allowed_users: {
+        Row: {
+          email: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          email: string
+          name: string
+        }
+        Update: {
+          email?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      docs: {
+        Row: {
+          app: string
+          collection: string
+          data: NonNullable<Json>
+          id: string
+          updated_at: string
+          updated_by: string | null
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          app: string
+          collection: string
+          data?: NonNullable<Json>
+          id: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Update: {
+          app?: string
+          collection?: string
+          data?: NonNullable<Json>
+          id?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Relationships: []
+      }
+      docs_history: {
+        Row: {
+          app: string
+          changed_at: string
+          changed_by: string | null
+          collection: string
+          data: NonNullable<Json>
+          hid: number
+          id: string
+          op: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          app: string
+          changed_at?: string
+          changed_by?: string | null
+          collection: string
+          data: NonNullable<Json>
+          hid?: never
+          id: string
+          op: string
+          version: number
+        }
+        Update: {
+          app?: string
+          changed_at?: string
+          changed_by?: string | null
+          collection?: string
+          data?: NonNullable<Json>
+          hid?: never
+          id?: string
+          op?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      kern_verlauf: {
+        Row: {
+          alt: NonNullable<Json>
+          erstellt_am: string
+          id: string
+          person: string | null
+          tabelle: string
+          vorgang: string
+          zeilen_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alt: NonNullable<Json>
+          erstellt_am?: string
+          id?: string
+          person?: string | null
+          tabelle: string
+          vorgang: string
+          zeilen_id: string
+        }
+        Update: {
+          alt?: NonNullable<Json>
+          erstellt_am?: string
+          id?: string
+          person?: string | null
+          tabelle?: string
+          vorgang?: string
+          zeilen_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      docs_merge: {
+        Args: {
+          p_app: string
+          p_collection: string
+          p_id: string
+          p_patch: Json
+        }
+        Returns: undefined
+      }
+      kern_verlauf_an: { Args: { t: unknown }; Returns: undefined }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+/** Zeilentyp einer Tabelle, z. B. `Tables<"kern_verlauf">`. */
+export type Tables<T extends keyof DefaultSchema["Tables"]> = DefaultSchema["Tables"][T]["Row"]
+
+/** Einfügetyp einer Tabelle. */
+export type TablesInsert<T extends keyof DefaultSchema["Tables"]> = DefaultSchema["Tables"][T]["Insert"]
+
+/** Änderungstyp einer Tabelle. */
+export type TablesUpdate<T extends keyof DefaultSchema["Tables"]> = DefaultSchema["Tables"][T]["Update"]
