@@ -1,5 +1,6 @@
 import { anmelden } from "./anmeldung.js";
 import { demoTabelle } from "./demo-tabelle.js";
+import { client } from "./supabase.js";
 import { tabelle } from "./tabelle.js";
 
 /** @typedef {import("./tabelle.js").Tabelle} Tabelle */
@@ -16,7 +17,8 @@ const DEMO_PERSON = { id: "demo", email: "probe@example.invalid", name: "Probe-P
  *   demo: boolean,
  *   anmelden: () => Promise<{ id: string, email: string, name: string }>,
  *   tabelle: (name: string) => Tabelle,
- *   mitteilen: (m: Mitteilung) => Promise<void>
+ *   mitteilen: (m: Mitteilung) => Promise<void>,
+ *   aboSpeichern: (abo: import("./push.js").PushAbo) => Promise<void>
  * }}
  */
 export function oeffneQuelle(demoDaten) {
@@ -35,6 +37,7 @@ export function oeffneQuelle(demoDaten) {
         return neu;
       },
       mitteilen: async () => {},
+      aboSpeichern: async () => {},
     };
   }
   return {
@@ -43,6 +46,10 @@ export function oeffneQuelle(demoDaten) {
     tabelle: (name) => tabelle(name),
     async mitteilen(m) {
       await tabelle("kern_mitteilungen").anlegen(m);
+    },
+    async aboSpeichern(abo) {
+      const { error } = await client().from("kern_push_abos").upsert(abo, { onConflict: "endpoint" });
+      if (error) throw error;
     },
   };
 }

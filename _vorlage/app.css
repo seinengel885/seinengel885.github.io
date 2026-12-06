@@ -25,3 +25,9 @@
 .vl-liste {
   margin-top: var(--abst-3);
 }
+.vl-push {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abst-2);
+  margin-top: var(--abst-4);
+}
