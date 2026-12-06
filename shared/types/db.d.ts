@@ -155,6 +155,37 @@ export type Database = {
         }
         Relationships: []
       }
+      vorlage_eintraege: {
+        Row: {
+          erinnerung_um: string | null
+          erledigt: boolean
+          erstellt_am: string
+          geaendert_am: string
+          geaendert_von: string | null
+          id: string
+          titel: string
+        }
+        ComputedFields: never
+        Insert: {
+          erinnerung_um?: string | null
+          erledigt?: boolean
+          erstellt_am?: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+          titel: string
+        }
+        Update: {
+          erinnerung_um?: string | null
+          erledigt?: boolean
+          erstellt_am?: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+          titel?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
