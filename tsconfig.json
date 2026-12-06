@@ -21,5 +21,6 @@
     ".claude/hooks/**/*",
     "supabase/functions/**/*",
     "*.config.js"
-  ]
+  ],
+  "exclude": ["supabase/functions/send-push/index.js"]
 }
