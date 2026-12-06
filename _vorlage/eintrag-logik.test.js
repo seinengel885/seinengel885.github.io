@@ -11,6 +11,10 @@ describe("pruefeEintrag", () => {
     expect(pruefeEintrag({ titel: "x".repeat(201) }, jetzt)).toBe("Der Titel ist zu lang (höchstens 200 Zeichen).");
     expect(pruefeEintrag({ titel: "x".repeat(200) }, jetzt)).toBeNull();
   });
+  it("zählt Zeichen, nicht UTF-16-Einheiten (Emoji)", () => {
+    expect(pruefeEintrag({ titel: "😀".repeat(200) }, jetzt)).toBeNull();
+    expect(pruefeEintrag({ titel: "😀".repeat(201) }, jetzt)).toMatch(/zu lang/);
+  });
   it("lehnt eine Erinnerung in der Vergangenheit ab", () => {
     expect(pruefeEintrag({ titel: "a", erinnerung_um: "2026-12-04T09:59:00+01:00" }, jetzt)).toBe(
       "Die Erinnerung liegt in der Vergangenheit.",
@@ -41,6 +45,10 @@ describe("sortiere", () => {
       { id: "3", erledigt: false, erinnerung_um: "2026-12-05T08:00:00Z" },
     ];
     expect(sortiere(z).map((x) => x.id)).toEqual(["3", "2", "1"]);
+  });
+  it("behandelt ein fehlendes erledigt wie offen", () => {
+    const z = [{ id: "fertig", erledigt: true }, { id: "neu" }];
+    expect(sortiere(z).map((x) => x.id)).toEqual(["neu", "fertig"]);
   });
   it("ordnet bei gleicher Erinnerung nach erstellt_am und verändert die Eingabe nicht", () => {
     const z = [

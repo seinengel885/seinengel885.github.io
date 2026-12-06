@@ -54,3 +54,23 @@ test("Leere Liste zeigt den Leertext", () => {
   zeigeListe(ziel, [], aktionen());
   expect(ziel.textContent).toContain("Noch nichts eingetragen.");
 });
+
+test("Fehlgeschlagenes Abhaken stellt den Haken zurück", async () => {
+  const ziel = document.body.appendChild(document.createElement("div"));
+  const a = { abhaken: vi.fn(() => Promise.reject(new Error("kaputt"))), bearbeiten: vi.fn() };
+  zeigeListe(ziel, [zeile()], a);
+  const haken = /** @type {HTMLInputElement} */ (ziel.querySelector("input[type=checkbox]"));
+  haken.click();
+  expect(haken.checked).toBe(true);
+  await vi.waitFor(() => expect(haken.checked).toBe(false));
+});
+
+test("Erfolgreiches Abhaken lässt den Haken stehen", async () => {
+  const ziel = document.body.appendChild(document.createElement("div"));
+  const a = { abhaken: vi.fn(() => Promise.resolve()), bearbeiten: vi.fn() };
+  zeigeListe(ziel, [zeile()], a);
+  const haken = /** @type {HTMLInputElement} */ (ziel.querySelector("input[type=checkbox]"));
+  haken.click();
+  await new Promise((r) => setTimeout(r));
+  expect(haken.checked).toBe(true);
+});

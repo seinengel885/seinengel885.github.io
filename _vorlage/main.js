@@ -8,17 +8,21 @@ const quelle = oeffneQuelle({ vorlage_eintraege: DEMO_EINTRAEGE });
 const eintraege = quelle.tabelle("vorlage_eintraege");
 const ziel = /** @type {HTMLElement} */ (document.getElementById("vl-liste"));
 
-/** @param {() => Promise<unknown>} arbeit */
+/** @typedef {import("./eintrag-logik.js").Eintrag} Eintrag */
+
+/**
+ * Meldet einen Fehler per Hinweis und gibt ihn weiter (die Liste stellt dann den Haken zurück).
+ * @param {() => Promise<unknown>} arbeit
+ */
 async function mitMeldung(arbeit) {
   try {
     await arbeit();
   } catch (fehler) {
     console.error(fehler);
     toast("Das hat nicht geklappt.");
+    throw fehler;
   }
 }
-
-/** @typedef {import("../shared/types/db.js").Database["public"]["Tables"]["vorlage_eintraege"]["Row"]} Eintrag */
 
 /** @param {import("../shared/js/tabelle.js").Zeile[]} zeilen */
 function zeige(zeilen) {
@@ -35,7 +39,9 @@ function zeige(zeilen) {
 
 document
   .getElementById("vl-neu")
-  ?.addEventListener("click", () => bearbeite(null, async (w) => void (await eintraege.anlegen(w))));
+  ?.addEventListener("click", () =>
+    bearbeite(null, async (w) => void (await eintraege.anlegen({ ...w, erledigt: false }))),
+  );
 
 await quelle.anmelden();
 document.getElementById("vl-inhalt")?.removeAttribute("hidden");

@@ -5,7 +5,7 @@ import { folgeTastatur } from "./viewport.js";
  * Öffnet ein Bottom-Sheet als natives modales `<dialog>`: Esc, Fokusfalle und
  * Hintergrund (::backdrop) kommen vom Browser. Tipp auf den Hintergrund schließt.
  * @param {HTMLElement} inhalt
- * @param {{titel?: string}} [opt]
+ * @param {{titel?: string, fuss?: HTMLElement | HTMLElement[]}} [opt] `fuss`: Knopfleiste, die unter dem scrollenden Inhalt bleibt (`.b-sheet__fuss`)
  * @returns {{schliessen(): void}}
  */
 export function oeffneSheet(inhalt, opt = {}) {
@@ -16,6 +16,7 @@ export function oeffneSheet(inhalt, opt = {}) {
       { class: "b-sheet", "aria-label": opt.titel },
       opt.titel ? h("h2", { class: "b-sheet__titel" }, opt.titel) : null,
       h("div", { class: "b-sheet__inhalt" }, inhalt),
+      opt.fuss ? h("div", { class: "b-sheet__fuss" }, ...[opt.fuss].flat()) : null,
     )
   );
   let offen = true;
