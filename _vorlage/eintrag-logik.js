@@ -1,5 +1,7 @@
 /** Reine Logik der Vorlage-App (ohne DOM): Prüfung, Sortierung, Zeitanzeige. */
 
+/** @typedef {import("../shared/types/db.js").Database["public"]["Tables"]["vorlage_eintraege"]["Row"]} Eintrag */
+
 const ZONE = "Europe/Berlin";
 const TITEL_MAX = 200;
 
@@ -13,7 +15,7 @@ const TITEL_MAX = 200;
 export function pruefeEintrag(w, jetzt, bisher = null) {
   const titel = w.titel.trim();
   if (titel.length === 0) return "Bitte einen Titel eingeben.";
-  if (titel.length > TITEL_MAX) return `Der Titel ist zu lang (höchstens ${TITEL_MAX} Zeichen).`;
+  if ([...titel].length > TITEL_MAX) return `Der Titel ist zu lang (höchstens ${TITEL_MAX} Zeichen).`;
   const unveraendert = bisher != null && w.erinnerung_um != null && Date.parse(w.erinnerung_um) === Date.parse(bisher);
   if (w.erinnerung_um && !unveraendert && new Date(w.erinnerung_um) < jetzt)
     return "Die Erinnerung liegt in der Vergangenheit.";
@@ -22,7 +24,7 @@ export function pruefeEintrag(w, jetzt, bisher = null) {
 
 /**
  * Sortiert: offen vor erledigt, dann Erinnerung aufsteigend (ohne Zeit zuletzt), dann Anlagezeit.
- * @template {{ erledigt: boolean, erinnerung_um?: string | null, erstellt_am?: string }} Z
+ * @template {{ erledigt?: boolean | null, erinnerung_um?: string | null, erstellt_am?: string }} Z
  * @param {Z[]} zeilen
  * @returns {Z[]} neue Liste
  */
@@ -30,7 +32,7 @@ export function sortiere(zeilen) {
   const zeit = (/** @type {string | null | undefined} */ s) => (s ? Date.parse(s) : Number.POSITIVE_INFINITY);
   return [...zeilen].sort(
     (a, b) =>
-      Number(a.erledigt) - Number(b.erledigt) ||
+      Number(!!a.erledigt) - Number(!!b.erledigt) ||
       (zeit(a.erinnerung_um) === zeit(b.erinnerung_um) ? 0 : zeit(a.erinnerung_um) < zeit(b.erinnerung_um) ? -1 : 1) ||
       zeit(a.erstellt_am) - zeit(b.erstellt_am) ||
       0,

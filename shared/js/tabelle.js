@@ -11,8 +11,17 @@ import { client } from "./supabase.js";
  * }} Tabelle
  */
 
+// Laufende Abos je Tabellenname: Eigene Schreibzugriffe laden sie neu, auch wenn Echtzeit fehlt oder hängt.
+/** @type {Map<string, Set<() => unknown>>} */
+const laufendeAbos = new Map();
+
+/** @param {string} name */
+const neuLaden = (name) => {
+  for (const laden of laufendeAbos.get(name) ?? []) laden();
+};
+
 /**
- * Tabelle `public.<name>` in Supabase.
+ * Tabelle `public.<name>` in Supabase. Nach anlegen/aendern/loeschen laden alle laufenden Abos dieser Tabelle neu.
  * @param {string} name
  * @param {{ sortierung?: string }} [opt]
  * @returns {Tabelle}
@@ -62,6 +71,8 @@ export function tabelle(name, opt = {}) {
           });
       };
       let kanal = verbinden();
+      if (!laufendeAbos.has(name)) laufendeAbos.set(name, new Set());
+      laufendeAbos.get(name)?.add(laden);
       const sichtbar = () => {
         if (document.visibilityState !== "visible") return;
         if (kaputt) {
@@ -74,6 +85,7 @@ export function tabelle(name, opt = {}) {
       laden();
       return () => {
         aktiv = false;
+        laufendeAbos.get(name)?.delete(laden);
         document.removeEventListener("visibilitychange", sichtbar);
         sb.removeChannel(kanal);
       };
@@ -81,16 +93,19 @@ export function tabelle(name, opt = {}) {
     async anlegen(w) {
       const { data, error } = await von().insert(w).select().single();
       if (error) throw error;
+      neuLaden(name);
       return data;
     },
     async aendern(id, w) {
       const { data, error } = await von().update(w).eq("id", id).select().single();
       if (error) throw error;
+      neuLaden(name);
       return data;
     },
     async loeschen(id) {
       const { error } = await von().delete().eq("id", id);
       if (error) throw error;
+      neuLaden(name);
     },
   };
 }

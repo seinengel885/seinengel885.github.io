@@ -17,7 +17,7 @@ UI (`main.js`, DOM-Module) → `quelle.js` → `tabelle.js` → Supabase (echt) 
 - Tabellen: Präfix je App (`app.json`), Gemeinsames `kern_…`; jede Änderung landet alt in `kern_verlauf`.
 
 ## Datenbank
-- Neue Tabellen haben keine Standardrechte für `anon`, `authenticated` und `service_role`; jede Tabelle braucht in einer Migration `revoke all … from anon, authenticated` und `grant … to authenticated` (bei „ohne Richtlinie“ gar keinen grant; nie an `anon`/`public`). `pruefe-migrationen` prüft das.
+- Neue Tabellen haben keine Standardrechte für `anon`, `authenticated` und `service_role`; jede Tabelle braucht in einer Migration `revoke all … from anon, authenticated, service_role` und `grant select, insert, update, delete … to authenticated` (nur diese vier Rechte, kein `with grant option`; bei „ohne Richtlinie“ gar keinen grant; nie an `anon`/`public`). `pruefe-migrationen` prüft das.
 - Rauchprobe immer als `authenticated` (`set local role authenticated` + `request.jwt.claims`), nie als Besitzerrolle.
 
 ## Version

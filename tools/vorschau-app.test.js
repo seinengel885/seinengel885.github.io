@@ -1,5 +1,8 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { pruefeZiel, schreibeUm } from "./vorschau-app.mjs";
+import { baue, MARKER, pruefeZiel, schreibeUm, schreibeUmTiefe } from "./vorschau-app.mjs";
 
 describe("schreibeUm", () => {
   const html = [
@@ -31,5 +34,58 @@ describe("pruefeZiel", () => {
   });
   it("erlaubt einen fremden Ordner", () => {
     expect(() => pruefeZiel("/r", "/r/_vorlage", "/tmp/x/vorschau")).not.toThrow();
+  });
+});
+
+describe("pruefeZiel mit echten Ordnern", () => {
+  const neu = () => mkdtempSync(join(tmpdir(), "vorschau-test-"));
+  it("erlaubt fehlendes und leeres Ziel", () => {
+    const d = neu();
+    expect(() => pruefeZiel("/r", "/r/_vorlage", join(d, "fehlt/tief"))).not.toThrow();
+    expect(() => pruefeZiel("/r", "/r/_vorlage", d)).not.toThrow();
+  });
+  it("lehnt einen fremden, nicht leeren Ordner ohne Marker ab", () => {
+    const d = neu();
+    writeFileSync(join(d, "wichtig.txt"), "x");
+    expect(() => pruefeZiel("/r", "/r/_vorlage", d)).toThrow(/Marker|nicht leer/);
+  });
+  it("erlaubt einen nicht leeren Ordner mit Marker", () => {
+    const d = neu();
+    writeFileSync(join(d, "alt.txt"), "x");
+    writeFileSync(join(d, MARKER), "");
+    expect(() => pruefeZiel("/r", "/r/_vorlage", d)).not.toThrow();
+  });
+  it("löst Symlinks auf: Link auf die Repo-Wurzel wird abgelehnt", () => {
+    const wurzel = neu();
+    const link = join(neu(), "link");
+    symlinkSync(wurzel, link);
+    expect(() => pruefeZiel(wurzel, join(wurzel, "_vorlage"), link)).toThrow();
+    expect(() => pruefeZiel(wurzel, join(wurzel, "_vorlage"), join(link, "unter"))).toThrow();
+  });
+});
+
+describe("schreibeUmTiefe", () => {
+  it("kürzt ../shared/ je nach Tiefe des Unterordners", () => {
+    expect(schreibeUmTiefe('import "../shared/js/a.js"', 0)).toBe('import "shared/js/a.js"');
+    expect(schreibeUmTiefe('import "../../shared/js/a.js"', 1)).toBe('import "../shared/js/a.js"');
+    expect(schreibeUmTiefe("url(../../../shared/x.png)", 2)).toBe("url(../../shared/x.png)");
+  });
+});
+
+describe("baue", () => {
+  it("schreibt Marker, überschreibt eigenes Ziel und rewritet Unterordner", () => {
+    const ziel = join(mkdtempSync(join(tmpdir(), "vorschau-test-")), "v");
+    baue("_vorlage", ziel);
+    expect(existsSync(join(ziel, MARKER))).toBe(true);
+    writeFileSync(join(ziel, "zusatz.txt"), "x");
+    baue("_vorlage", ziel);
+    expect(existsSync(join(ziel, "zusatz.txt"))).toBe(false);
+    expect(readFileSync(join(ziel, "main.js"), "utf8")).not.toContain("../shared/");
+  });
+  it("verweigert ein fremdes Ziel und lässt es unberührt", () => {
+    const ziel = mkdtempSync(join(tmpdir(), "vorschau-test-"));
+    mkdirSync(join(ziel, "x"));
+    expect(() => baue("_vorlage", ziel)).toThrow();
+    expect(existsSync(join(ziel, "x"))).toBe(true);
   });
 });

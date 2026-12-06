@@ -76,3 +76,17 @@ test("schliessen ist wiederholbar", () => {
   expect(() => sheet.schliessen()).not.toThrow();
   expect(document.querySelector(".b-sheet")).toBeNull();
 });
+
+test("fuss liegt als .b-sheet__fuss neben dem Inhalt, nicht darin", () => {
+  oeffneSheet(h("p", {}, "Probe"), { fuss: h("button", {}, "Ok") });
+  const sheet = /** @type {HTMLElement} */ (document.querySelector(".b-sheet"));
+  const fuss = sheet.querySelector(":scope > .b-sheet__fuss");
+  expect(fuss?.textContent).toBe("Ok");
+  expect(sheet.querySelector(".b-sheet__inhalt .b-sheet__fuss")).toBeNull();
+  expect(fuss?.previousElementSibling?.className).toBe("b-sheet__inhalt");
+});
+
+test("ohne fuss gibt es keinen Fuß", () => {
+  oeffneSheet(h("p", {}, "Probe"));
+  expect(document.querySelector(".b-sheet__fuss")).toBeNull();
+});

@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { bearbeite } from "./formular.js";
 
+// happy-dom kennt das Popover-API nicht (der Toast braucht es).
+beforeEach(() => {
+  HTMLElement.prototype.showPopover = () => {};
+  HTMLElement.prototype.hidePopover = () => {};
+});
 afterEach(() => {
   document.body.innerHTML = "";
 });
@@ -73,4 +78,38 @@ test("Bearbeiten: eine neu gesetzte vergangene Erinnerung wird abgelehnt", () =>
   speichernKnopf().click();
   expect(document.querySelector("[role=alert]")?.textContent).toContain("Vergangenheit");
   expect(speichern).not.toHaveBeenCalled();
+});
+
+test("Titelfeld begrenzt die Eingabe auf 200 Zeichen", () => {
+  bearbeite(null, async () => {});
+  expect(feld().getAttribute("maxlength")).toBe("200");
+});
+
+test("Das Erinnerungsfeld erlaubt nur Zeiten ab jetzt (min)", () => {
+  bearbeite(null, async () => {});
+  const zeit = /** @type {HTMLInputElement} */ (document.querySelector("input[name=erinnerung]"));
+  expect(zeit.getAttribute("min")).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+});
+
+test("Speichern- und Löschknopf liegen im Fuß des Sheets, nicht im Inhalt", () => {
+  bearbeite(
+    /** @type {any} */ ({ id: "x", titel: "A", erledigt: false, erinnerung_um: null }),
+    async () => {},
+    async () => {},
+  );
+  const sheet = /** @type {HTMLElement} */ (document.querySelector(".b-sheet"));
+  expect(sheet.querySelector(":scope > .b-sheet__fuss [data-speichern]")).not.toBeNull();
+  expect(sheet.querySelector(":scope > .b-sheet__fuss [data-loeschen]")).not.toBeNull();
+  expect(sheet.querySelector(".b-sheet__inhalt [data-speichern]")).toBeNull();
+});
+
+test("Fehler nach dem Schließen des Sheets wird per Hinweis gemeldet", async () => {
+  /** @type {(e: Error) => void} */
+  let scheitern = () => {};
+  bearbeite(null, () => new Promise((_ok, nein) => (scheitern = nein)));
+  feld().value = "Probe-Eintrag";
+  speichernKnopf().click();
+  /** @type {HTMLDialogElement} */ (document.querySelector(".b-sheet")).close();
+  scheitern(new Error("kaputt"));
+  await vi.waitFor(() => expect(document.querySelector(".b-toast")?.textContent).toContain("nicht geklappt"));
 });

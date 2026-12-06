@@ -16,6 +16,16 @@
   font-size: var(--gr-l);
   font-weight: 600;
 }
+/* Zurück-Pfeil links im Kopf; der Pfeil rückt an den Seitenrand, die Tippfläche bleibt groß. */
+.b-kopf__zurueck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tipp);
+  height: var(--tipp);
+  margin-left: calc(var(--abst-2) * -1);
+  color: var(--akzent);
+}
 .b-sicherheitsstreifen {
   position: fixed;
   top: 0;

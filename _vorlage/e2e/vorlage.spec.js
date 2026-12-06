@@ -54,6 +54,13 @@ test("Eingabefeld hat 16 px (kein Auto-Zoom auf dem iPhone)", async ({ page }) =
 
 test("Startseite verlinkt die Vorlage", async ({ page }) => {
   await page.goto("/");
-  await // Die Startseite zeigt ihre Kacheln erst nach der Anmeldung: Link nur prüfen, nicht Sichtbarkeit.
+  // Die Startseite zeigt ihre Kacheln erst nach der Anmeldung: Link nur prüfen, nicht Sichtbarkeit.
   await expect(page.locator('a[href="_vorlage/"]')).toHaveCount(1);
+});
+
+test("theme-color gibt es für hellen und dunklen Modus", async ({ page }) => {
+  const metas = await page
+    .locator('meta[name="theme-color"]')
+    .evaluateAll((l) => l.map((m) => m.getAttribute("media")));
+  expect(metas.sort()).toEqual(["(prefers-color-scheme: dark)", "(prefers-color-scheme: light)"]);
 });

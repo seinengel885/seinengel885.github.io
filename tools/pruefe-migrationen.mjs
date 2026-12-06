@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { dateiliste } from "./pruefe-dateien.mjs";
+import { pruefeRechte } from "./pruefe-rechte.mjs";
+import { ERSTE_VERSION, escRe, flach, klammerKoerper, ohneKommentare } from "./sql-text.mjs";
 
-const ERSTE_VERSION = 20261204000000;
 const SNAKE = /^[a-z][a-z0-9_]*$/;
 const POLITIK = "(select private.is_allowed())";
 
@@ -12,28 +13,6 @@ const PFLICHT = {
   geaendert_am: /^timestamptz not null default now\(\)$/,
   geaendert_von: /^uuid default auth\.uid\(\)$/,
 };
-
-/** Blendet Kommentare aus (Zeilen bleiben erhalten); Zeichenketten bleiben unberührt. */
-function ohneKommentare(/** @type {string} */ sql) {
-  let aus = "";
-  for (let i = 0; i < sql.length; i++) {
-    if (sql[i] === "'") {
-      let j = i + 1;
-      while (j < sql.length && !(sql[j] === "'" && sql[j + 1] !== "'")) j += sql[j] === "'" ? 2 : 1;
-      aus += sql.slice(i, j + 1);
-      i = j;
-    } else if (sql.startsWith("--", i)) {
-      while (i < sql.length && sql[i] !== "\n") i++;
-      aus += "\n";
-    } else if (sql.startsWith("/*", i)) {
-      const ende = sql.indexOf("*/", i + 2);
-      const stueck = sql.slice(i, ende < 0 ? sql.length : ende + 2);
-      aus += stueck.replace(/[^\n]/g, " ");
-      i += stueck.length - 1;
-    } else aus += sql[i];
-  }
-  return aus;
-}
 
 /** Teilt an Kommas der obersten Klammerebene. */
 function obersteTeile(/** @type {string} */ s) {
@@ -54,19 +33,6 @@ function obersteTeile(/** @type {string} */ s) {
   teile.push(s.slice(start));
   return teile.map((t) => t.trim()).filter(Boolean);
 }
-
-/** Findet den Klammerkörper ab der öffnenden Klammer an Position `von`. */
-function klammerKoerper(/** @type {string} */ s, /** @type {number} */ von) {
-  let tiefe = 0;
-  for (let i = von; i < s.length; i++) {
-    if (s[i] === "(") tiefe++;
-    else if (s[i] === ")" && --tiefe === 0) return s.slice(von + 1, i);
-  }
-  return s.slice(von + 1);
-}
-
-const flach = (/** @type {string} */ s) => s.replace(/\s+/g, " ").trim().toLowerCase();
-const escRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Zerlegt Spalten- und Fremdschlüsselteile (aus create table oder alter table … add).
@@ -121,25 +87,28 @@ function pruefeSpaltenUndSchluessel({ spalten, fremd }, tab, text, melde) {
 }
 
 /**
- * Prüft jede `create policy`: using und (bei all/insert/update) with check müssen `private.is_allowed()` enthalten, ohne `or`.
+ * Prüft jede `create policy` und jede `alter policy`: using und (bei all/insert/update) with check müssen
+ * `private.is_allowed()` enthalten, ohne `or`. Bei `alter policy` zählen nur die vorhandenen Klauseln.
  * @param {string} text bereinigte Migration
  * @param {(m: string, index: number) => void} melde
  */
 function pruefeRichtlinien(text, melde) {
-  for (const p of text.matchAll(/create\s+policy\s+("[^"]*"|\w+)\s+on\s+[\w."]+([^;]*)/gi)) {
-    const rest = p[2];
+  for (const p of text.matchAll(/(create|alter)\s+policy\s+("[^"]*"|\w+)\s+on\s+[\w."]+([^;]*)/gi)) {
+    const aendern = p[1].toLowerCase() === "alter";
+    const rest = p[3];
     const art = rest.match(/\bfor\s+(all|select|insert|update|delete)\b/i)?.[1].toLowerCase() ?? "all";
     const klausel = (/** @type {RegExp} */ re) => {
       const i = rest.search(re);
       return i < 0 ? null : klammerKoerper(rest, rest.indexOf("(", i));
     };
     const pruefe = (/** @type {string} */ name, /** @type {string | null} */ body) => {
+      if (aendern && body === null) return;
       if (body === null || !flach(body).includes(POLITIK) || /\bor\b/i.test(body)) {
-        melde(`Richtlinie ${p[1]}: ${name} ohne ${POLITIK} (oder mit "or")`, p.index ?? 0);
+        melde(`Richtlinie ${p[2]}: ${name} ohne ${POLITIK} (oder mit "or")`, p.index ?? 0);
       }
     };
-    if (art !== "insert") pruefe("using", klausel(/\busing\s*\(/i));
-    if (["all", "insert", "update"].includes(art)) pruefe("with check", klausel(/\bwith\s+check\s*\(/i));
+    if (aendern || art !== "insert") pruefe("using", klausel(/\busing\s*\(/i));
+    if (aendern || ["all", "insert", "update"].includes(art)) pruefe("with check", klausel(/\bwith\s+check\s*\(/i));
   }
 }
 
@@ -209,56 +178,6 @@ export function pruefeMigration(pfad, sql, praefixe) {
     pruefeSpaltenUndSchluessel(liesTeile(teile), `(?:public\\.)?${escRe(name)}`, text, (m) =>
       meldungen.push(`${pfad}:${zeile} ${name}: ${m}`),
     );
-  }
-  return meldungen;
-}
-
-/**
- * Prüft die Tabellenrechte über alle Migrationen: Supabase vergibt keine Standardrechte, daher braucht jede Tabelle
- * `revoke all … from anon, authenticated` und `grant … to authenticated` (oder „ohne Richtlinie“ und gar keinen grant).
- * @param {{ pfad: string, sql: string }[]} dateien
- * @returns {string[]}
- */
-export function pruefeRechte(dateien) {
-  const version = (/** @type {string} */ p) => Number(p.split("/").pop()?.match(/^\d+/)?.[0] ?? 0);
-  const neu = dateien
-    .filter((d) => version(d.pfad) >= ERSTE_VERSION)
-    .map((d) => ({ pfad: d.pfad, text: ohneKommentare(d.sql) }));
-  const alles = neu.map((d) => d.text).join("\n");
-  const bezeichner = (/** @type {string} */ s) =>
-    s
-      .trim()
-      .replace(/^public\./i, "")
-      .replace(/"/g, "");
-  const ziele = (/** @type {RegExp} */ re) =>
-    [...alles.matchAll(re)].map((m) => ({
-      tabellen: m[1].split(",").map(bezeichner),
-      rollen: m[2].split(",").map((r) => r.trim().toLowerCase()),
-    }));
-  const revokes = ziele(/revoke\s+all(?:\s+privileges)?\s+on\s+(?:table\s+)?([^;]*?)\s+from\s+([^;]*)/gi);
-  const grants = ziele(/grant\s+(?!.*\bon\s+function\b)[^;]*?\bon\s+(?:table\s+)?([^;]*?)\s+to\s+([^;]*)/gi);
-  /** @type {string[]} */
-  const meldungen = [];
-  for (const g of grants) {
-    for (const r of g.rollen.filter((x) => x === "anon" || x === "public")) {
-      meldungen.push(`grant an ${r} nicht erlaubt: ${g.tabellen.join(", ")}`);
-    }
-  }
-  for (const d of neu) {
-    for (const t of d.text.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?("?\w+"?)\s*\(/gi)) {
-      const name = bezeichner(t[1]);
-      const hat = (/** @type {{ tabellen: string[], rollen: string[] }[]} */ liste, /** @type {string} */ rolle) =>
-        liste.some((x) => x.tabellen.includes(name) && x.rollen.includes(rolle));
-      const kommentar = alles.match(
-        new RegExp(`comment\\s+on\\s+table\\s+(?:public\\.)?${escRe(name)}\\s+is\\s+'((?:[^']|'')*)'`, "i"),
-      )?.[1];
-      const ohneRichtlinie = kommentar?.includes("ohne Richtlinie") ?? false;
-      const grantAuth = hat(grants, "authenticated");
-      const m = (/** @type {string} */ s) => meldungen.push(`${d.pfad} ${name}: ${s}`);
-      if (!hat(revokes, "anon") || !hat(revokes, "authenticated")) m("revoke all … from anon, authenticated fehlt");
-      if (ohneRichtlinie && grantAuth) m("Tabelle „ohne Richtlinie“ darf keinen grant an authenticated haben");
-      else if (!ohneRichtlinie && !grantAuth) m("grant … to authenticated fehlt");
-    }
   }
   return meldungen;
 }

@@ -1,14 +1,15 @@
 import { h } from "../shared/js/dom.js";
 import { sortiere, zeitText } from "./eintrag-logik.js";
 
-/** @typedef {import("../shared/types/db.js").Database["public"]["Tables"]["vorlage_eintraege"]["Row"]} Zeile */
+/** @typedef {import("./eintrag-logik.js").Eintrag} Zeile */
 
 /**
  * Zeichnet die Liste der Einträge (sortiert: offen vor erledigt) in `ziel`.
- * Titel werden nur als Text eingesetzt.
+ * Titel werden nur als Text eingesetzt. Scheitert `abhaken` (Promise abgelehnt), springt der Haken zurück;
+ * die Meldung an die Person ist Sache des Aufrufers.
  * @param {HTMLElement} ziel
  * @param {Zeile[]} zeilen
- * @param {{ abhaken(id: string, wert: boolean): void, bearbeiten(zeile: Zeile): void }} aktionen
+ * @param {{ abhaken(id: string, wert: boolean): void | Promise<unknown>, bearbeiten(zeile: Zeile): void }} aktionen
  * @returns {void}
  */
 export function zeigeListe(ziel, zeilen, aktionen) {
@@ -25,7 +26,12 @@ export function zeigeListe(ziel, zeilen, aktionen) {
         h("input", { class: "b-haken", type: "checkbox", "aria-label": "Erledigt" })
       );
       haken.checked = z.erledigt;
-      haken.addEventListener("click", () => aktionen.abhaken(z.id, haken.checked));
+      haken.addEventListener("click", () => {
+        const wert = haken.checked;
+        Promise.resolve(aktionen.abhaken(z.id, wert)).catch(() => {
+          haken.checked = !wert;
+        });
+      });
       return h(
         "li",
         { class: `b-zeile${z.erledigt ? " vl-erledigt" : ""}` },

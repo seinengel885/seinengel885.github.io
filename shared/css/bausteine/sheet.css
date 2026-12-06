@@ -1,4 +1,4 @@
-/* Bottom-Sheet über die volle Breite; Fußleiste berücksichtigt die untere Safe-Area. */
+/* Bottom-Sheet über die volle Breite; der Fuß (Knopfleiste) steht unter dem scrollenden Inhalt und berücksichtigt die untere Safe-Area. */
 .b-sheet {
   position: fixed;
   inset: auto 0 var(--kb, 0px);
@@ -30,8 +30,7 @@
   padding: var(--abst-4);
 }
 .b-sheet__fuss {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   display: flex;
   justify-content: space-between;
   gap: var(--abst-2);

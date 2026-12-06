@@ -23,6 +23,11 @@ beforeEach(() => {
       new Promise((fertig) => {
         fake.laden.push(fertig);
       }),
+    insert: () => abfrage,
+    update: () => abfrage,
+    delete: () => abfrage,
+    eq: () => abfrage,
+    single: () => Promise.resolve({ data: { id: "n" }, error: null }),
   };
   const sb = {
     from: () => abfrage,
@@ -88,4 +93,30 @@ test("nach Beenden kommt nichts mehr", async () => {
   fake.laden[0]?.({ data: [], error: null });
   await new Promise((r) => setTimeout(r));
   expect(cb).not.toHaveBeenCalled();
+});
+
+test("anlegen, ändern und löschen lassen laufende Abos neu laden (auch ohne Echtzeit)", async () => {
+  const cb = vi.fn();
+  const t = tabelle("probe_f");
+  t.abo(cb);
+  fake.laden[0]?.({ data: [], error: null });
+  await new Promise((r) => setTimeout(r));
+  expect(fake.laden).toHaveLength(1);
+  await t.anlegen({ titel: "a" });
+  expect(fake.laden).toHaveLength(2);
+  await t.aendern("n", { titel: "b" });
+  expect(fake.laden).toHaveLength(3);
+  fake.laden[2]?.({ data: [{ id: "n" }], error: null });
+  await new Promise((r) => setTimeout(r));
+  expect(cb).toHaveBeenLastCalledWith([{ id: "n" }]);
+});
+
+test("löschen lädt ebenfalls neu; nach Beenden des Abos nicht mehr", async () => {
+  const t = tabelle("probe_g");
+  const ende = t.abo(() => {});
+  await t.loeschen("n");
+  expect(fake.laden).toHaveLength(2);
+  ende();
+  await t.loeschen("n");
+  expect(fake.laden).toHaveLength(2);
 });
