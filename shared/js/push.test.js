@@ -163,3 +163,9 @@ test("Erlaubnis beim Aktivieren abgelehnt: kein Service Worker, kein Abo", async
   expect(register).not.toHaveBeenCalled();
   expect(speichern).not.toHaveBeenCalled();
 });
+
+test("Erlaubnis wird vor dem ersten await angefragt (Nutzergeste)", () => {
+  const frage = umgebung("default", "denied");
+  pushAktivieren({ swUrl: "sw.js", scope: "./", speichern: vi.fn() });
+  expect(frage).toHaveBeenCalled();
+});

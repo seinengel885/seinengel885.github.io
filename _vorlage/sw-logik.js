@@ -36,7 +36,7 @@
   function leseNutzlast(daten) {
     try {
       const j = daten?.json();
-      if (j && typeof j === "object") return { ...j, titel: j.titel ?? "Erinnerung" };
+      if (j && typeof j === "object") return { ...j, titel: j.titel || "Erinnerung" };
     } catch {
       // kaputte Nutzlast: Ersatztitel
     }

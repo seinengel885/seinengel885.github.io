@@ -1,4 +1,3 @@
-tools/.backup.env
 .env
 node_modules/
 .privat-wortliste.txt
