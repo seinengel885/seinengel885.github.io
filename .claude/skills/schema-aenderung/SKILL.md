@@ -17,6 +17,7 @@ Daten per SQL ändern ist erlaubt; **Struktur nur mit Migration**. Nichts Persö
    - `comment on table` und `comment on column` für jede Spalte.
    - RLS: `alter table … enable row level security;` Richtlinie mit `(select private.is_allowed())` in `using` **und** `with check`, ohne `or`. Gilt auch für `alter policy`.
    - Verlauf: `select public.kern_verlauf_an('public.<tabelle>');`
+   - App-Tabellen, die `shared/js/tabelle.js` lädt: Pflicht `alter publication supabase_realtime add table public.<tabelle>;` (Muster wie oben).
    - **Keine Default-Grants** in diesem Projekt (neue Tabellen haben nur TRUNCATE/REFERENCES/TRIGGER):
      `revoke all on … from anon, authenticated, service_role;` dann `grant select, insert, update, delete on … to authenticated;`.
      `service_role` nur, wenn eine Edge Function es braucht, dann minimal. Nie `grant all`, an `authenticated` nie mehr als select/insert/update/delete.

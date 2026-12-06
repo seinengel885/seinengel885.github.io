@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -21,12 +21,29 @@ describe("planeNeueApp", () => {
     expect(text("index.html")).toContain('id="pb-neu"');
     expect(text("main.js")).toContain('getElementById("pb-liste")');
     expect(text("liste.js")).toContain("pb-erledigt");
-    for (const d of plan()) if (/\.(css|js|html)$/.test(d.pfad)) expect(String(d.inhalt)).not.toMatch(/(?<![\w-])vl-/);
+    for (const d of plan()) if (/\.(css|js|html)$/.test(d.pfad)) expect(String(d.inhalt)).not.toMatch(/(?<![\w])-{0,2}vl-/);
+  });
+  it("lässt fremde Wörter unverändert und ersetzt --vl- (synthetische Wurzel)", () => {
+    const wurzel = mkdtempSync(join(tmpdir(), "neue-app-"));
+    mkdirSync(join(wurzel, "_vorlage"));
+    writeFileSync(join(wurzel, "_vorlage/app.css"), ".evl-x { a: b }\n.xvorlage_y {}\n.k { c: var(--vl-a); }\n");
+    const t = String(planeNeueApp({ ...OPT, wurzel }).dateien[0].inhalt);
+    expect(t).toContain("evl-x");
+    expect(t).toContain("xvorlage_y");
+    expect(t).toContain("var(--pb-a)");
+  });
+  it("wertet $-Muster im Namen nicht aus", () => {
+    expect(text("index.html", { name: "A$1B$'C" })).toContain("<title>A$1B$'C</title>");
+    expect(JSON.parse(text("manifest.webmanifest", { name: "A$1B$'C" })).name).toBe("A$1B$'C");
+  });
+  it("behält die Formatierung des Manifests", () => {
+    const orig = readFileSync(join(import.meta.dirname, "..", "_vorlage/manifest.webmanifest"), "utf8");
+    expect(text("manifest.webmanifest")).toBe(orig.replace(/"(name|short_name)": "[^"]*"/g, '"$1": "Probe-App"'));
   });
   it("ersetzt das Tabellenpräfix", () => {
     expect(text("main.js")).toContain("probe_eintraege");
-    expect(text("demo-daten.js")).toMatch(/\[.probe_eintraege.\]/);
-    expect(text("eintrag-logik.js")).toMatch(/\[.probe_eintraege.\]/);
+    expect(text("demo-daten.js")).toMatch(/Tables<.probe_eintraege.>/);
+    expect(text("eintrag-logik.js")).toMatch(/Tables<.probe_eintraege.>/);
     for (const d of plan()) if (/\.js$/.test(d.pfad)) expect(String(d.inhalt)).not.toContain("vorlage_");
   });
   it("schreibt app.json", () => {
@@ -68,6 +85,21 @@ describe("planeNeueApp", () => {
     expect(() => planeNeueApp({ ...OPT, ordner: "Probe" })).toThrow(/Ordner/);
     expect(() => planeNeueApp({ ...OPT, name: " " })).toThrow(/Name/);
     expect(() => planeNeueApp({ ...OPT, name: 'A"B' })).toThrow(/Name/);
+  });
+  it("lehnt reservierte Tabellenpräfixe ab", () => {
+    for (const praefix of ["kern_", "docs_", "allowed_", "private_"]) {
+      expect(() => planeNeueApp({ ...OPT, praefix })).toThrow(/Präfix/);
+    }
+    expect(() => planeNeueApp({ ...OPT, praefix: "docs_" })).toThrow(/reserviert|nicht erlaubt/);
+  });
+  it("lehnt Präfixe vorhandener Apps ab", () => {
+    const wurzel = mkdtempSync(join(tmpdir(), "neue-app-"));
+    cpSync(join(import.meta.dirname, "..", "_vorlage"), join(wurzel, "_vorlage"), { recursive: true });
+    mkdirSync(join(wurzel, "andere"));
+    writeFileSync(join(wurzel, "andere/app.json"), JSON.stringify({ name: "A", praefix: "belegt_", css: "bl-" }));
+    expect(() => planeNeueApp({ ...OPT, wurzel, praefix: "belegt_" })).toThrow(/vergeben/);
+    expect(() => planeNeueApp({ ...OPT, wurzel, css: "bl-" })).toThrow(/vergeben/);
+    expect(planeNeueApp({ ...OPT, wurzel }).dateien.length).toBeGreaterThan(10);
   });
   it("lehnt einen vorhandenen Ordner ab", () => {
     expect(() => planeNeueApp({ ...OPT, ordner: "shared" })).toThrow(/vorhanden/);

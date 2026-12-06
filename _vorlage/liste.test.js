@@ -6,7 +6,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/** @param {Partial<import("../shared/types/db.js").Database["public"]["Tables"]["vorlage_eintraege"]["Row"]>} [z] */
+/** @param {Partial<import("../shared/types/db.js").Tables<"vorlage_eintraege">>} [z] */
 const zeile = (z = {}) => ({
   id: "z1",
   erstellt_am: "2026-12-01T08:00:00Z",
