@@ -28,3 +28,11 @@ test("Demo: mitteilen ist ein no-op", async () => {
     q.mitteilen({ titel: "a", text: "b", ziel_url: "/", faellig_um: "2026-01-01T00:00:00Z" }),
   ).resolves.toBeUndefined();
 });
+
+test("Demo: aboSpeichern ist ein no-op", async () => {
+  globalThis.DEMO = true;
+  const q = oeffneQuelle({});
+  await expect(
+    q.aboSpeichern({ endpoint: "https://example.invalid/e", p256dh: "P", auth_schluessel: "A", geraet: "G" }),
+  ).resolves.toBeUndefined();
+});
