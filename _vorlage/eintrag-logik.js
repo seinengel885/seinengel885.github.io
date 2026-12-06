@@ -7,13 +7,16 @@ const TITEL_MAX = 200;
  * Prüft einen Eintrag vor dem Speichern.
  * @param {{ titel: string, erinnerung_um?: string | null }} w
  * @param {Date} jetzt
+ * @param {string | null} [bisher] gespeicherte Erinnerung beim Bearbeiten; unverändert darf sie vergangen sein
  * @returns {string | null} Fehlermeldung oder null
  */
-export function pruefeEintrag(w, jetzt) {
+export function pruefeEintrag(w, jetzt, bisher = null) {
   const titel = w.titel.trim();
   if (titel.length === 0) return "Bitte einen Titel eingeben.";
   if (titel.length > TITEL_MAX) return `Der Titel ist zu lang (höchstens ${TITEL_MAX} Zeichen).`;
-  if (w.erinnerung_um && new Date(w.erinnerung_um) < jetzt) return "Die Erinnerung liegt in der Vergangenheit.";
+  const unveraendert = bisher != null && w.erinnerung_um != null && Date.parse(w.erinnerung_um) === Date.parse(bisher);
+  if (w.erinnerung_um && !unveraendert && new Date(w.erinnerung_um) < jetzt)
+    return "Die Erinnerung liegt in der Vergangenheit.";
   return null;
 }
 

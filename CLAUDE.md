@@ -4,7 +4,7 @@
 - **Öffentliches Repo: nichts Persönliches auf GitHub.** Alles mit persönlichem Bezug – Namen, Familienbezüge, Gewohnheiten, Orte,
   auch wenn es Steuerelemente sind (z. B. wer ein Herz setzen kann) – steht nur in der Datenbank und wird zur Laufzeit geladen.
   Das gilt auch für Kommentare, Commit-Nachrichten, `version.js`, README und diese Datei. Vorschau und Tests nutzen erfundene Namen.
-  README nur mit dem Nötigsten. `npm run check` enthält `pruefe-privat`.
+  README nur mit dem Nötigsten. `npm run check` enthält `pruefe-privat`; die Wortliste liegt lokal in `.privat-wortliste.txt` (gitignored, Quelle: Tabelle `kern_privat_begriffe`), in CI als Secret `PRIVAT_WORTLISTE`.
 - **Auf GitHub nur Code, keine Inhalte** (Rezepte, Fotos usw. nur in Supabase). Nie Daten oder geheime Schlüssel ins Repo legen.
   Zugriff nur für Adressen in `public.allowed_users`.
 - **Antworten kurz und stichpunktartig.** Keine langen Erklärungen, keine Wiederholung des Bisherigen.
@@ -23,7 +23,7 @@
 
 ## Code
 - Ursache beheben, nicht drumherum bauen. Erst prüfen, ob die native Browser-Funktion reicht; keine Hilfsskripte, die einen eigenen Fehler ausgleichen.
-- Höchstens 300 Zeilen je JS-/CSS-Datei; eine Aufgabe je Modul, Logik getrennt vom DOM. Kein Inline-JS/-CSS in HTML.
+- Höchstens 300 Zeilen je JS-/CSS-Datei; eine Aufgabe je Modul, Logik getrennt vom DOM. Kein Inline-JS/-CSS in HTML. Jede Seite bindet `shared/version.js` und `shared/footer.js` ein (Pflicht).
 - Farben, Abstände, Radien, Schriftgrößen nur als `var(--…)` aus `shared/css/tokens.css`; gemeinsame Klassen `.b-…`, app-eigene mit App-Präfix. Bausteine verwenden statt nachbauen.
 - Vor neuem Handler/Klasse nach Gleichartigem suchen (jscpd). JSDoc an exportierten Funktionen.
 - **Vor jeder Arbeit an der Oberfläche** `docs/wissen/README.md` lesen und die passenden Dateien laden.
@@ -45,12 +45,13 @@
 - Claude arbeitet lokal, testet selbst (Playwright; Testserver siehe `docs/wissen/testen.md`).
   Nur in der Home-Bildschirm-App Sichtbares (z. B. Tastatur): Bildschirmfotos aus Playwright.
 - Vorschau: Artifact-Tool, `file_path` = `<ziel>/index.html`, `root` = `<ziel>`, `files` = Dateiliste; immer dieselbe Vorschau je App aktualisieren (neue Sitzung: erst `action: "read"`, dann mit `url` veröffentlichen).
-  Einkaufsplaner: Befehl und Link in `einkaufsplaner/CLAUDE.md`; neue Apps: `tools/vorschau-app.mjs`.
+  Einkaufsplaner: Befehl und Link in `einkaufsplaner/CLAUDE.md`; neue Apps: `node tools/vorschau-app.mjs <ordner> <ziel>`.
+  Vorlage-App (`_vorlage`): Link: VORLAGE_LINK
 - **Ungefragt:** Vor jeder Antwort, die eine Änderung am Code meldet, die Vorschau neu bauen und veröffentlichen, und den Link in der ersten Antwort jeder Sitzung nennen.
   Der Nutzer kommentiert direkt in der Vorschau; diese Kommentare kommen als „Artifact comment“ hier an und werden im jeweiligen Thread beantwortet.
 - Ist eine Änderung fertig und getestet, fragt Claude, ob sie live gehen soll. Nach Zustimmung direkt auf `main` pushen (GitHub Pages liefert von `main` aus) –
   ohne Pull Request, ohne weitere Branches. Vorher `git fetch origin main` und `origin/main` mergen, nie mit force pushen. Den Arbeitsbranch darf Claude jederzeit pushen (Sicherung).
-- **Bei jedem Push auf `main`: `shared/version.js` ergänzen**: oben in `SITE_VERSIONEN` einen Eintrag mit der nächsten `nr`, `stand` (Zeit Europe/Berlin) und `was` (kurz, was neu ist).  Näheres: `docs/architektur.md`.
+- **Bei jedem Push auf `main`: `shared/version.js` ergänzen**: oben in `SITE_VERSIONEN` einen Eintrag mit der nächsten `nr`, `stand` (Zeit Europe/Berlin) und `was` (kurz, was neu ist). Näheres: `docs/architektur.md`.
 
 ## Verweise
 `docs/wissen/README.md` (Oberflächenwissen), `docs/architektur.md` (Module, Datenfluss, Push, Version, Modellempfehlung), Skills `neue-app`, `schema-aenderung`.

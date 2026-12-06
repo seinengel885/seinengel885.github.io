@@ -42,7 +42,8 @@ export function bearbeite(zeile, speichern, loeschen) {
   const zeit = /** @type {HTMLInputElement} */ (
     h("input", { class: "b-feld", name: "erinnerung", type: "datetime-local", "aria-label": "Erinnerung" })
   );
-  zeit.value = alsFeldwert(zeile?.erinnerung_um);
+  const anfangswert = alsFeldwert(zeile?.erinnerung_um);
+  zeit.value = anfangswert;
   const meldung = h("p", { class: "b-fehlertext", role: "alert" });
   const speichernKnopf = /** @type {HTMLButtonElement} */ (
     h("button", { class: "b-knopf", type: "submit", "data-speichern": true }, "Speichern")
@@ -75,9 +76,12 @@ export function bearbeite(zeile, speichern, loeschen) {
     e.preventDefault();
     if (speichernKnopf.disabled) return;
     meldung.textContent = "";
+    const bisher = zeile?.erinnerung_um ?? null;
+    // Feld unverändert: gespeicherten Wert behalten (das Feld kennt nur Minuten)
+    const erinnerung = zeit.value === anfangswert ? bisher : zeit.value ? new Date(zeit.value).toISOString() : null;
     /** @type {Werte} */
-    const werte = { titel: titel.value.trim(), erinnerung_um: zeit.value ? new Date(zeit.value).toISOString() : null };
-    const fehler = pruefeEintrag(werte, new Date());
+    const werte = { titel: titel.value.trim(), erinnerung_um: erinnerung };
+    const fehler = pruefeEintrag(werte, new Date(), bisher);
     if (fehler) {
       meldung.textContent = fehler;
       return;
