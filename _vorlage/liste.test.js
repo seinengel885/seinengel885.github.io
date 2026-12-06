@@ -32,12 +32,12 @@ test("Erledigte Einträge tragen vl-erledigt", () => {
   expect(ziel.querySelectorAll(".vl-erledigt")).toHaveLength(1);
 });
 
-test("Tipp auf den Haken ruft abhaken(id, true)", () => {
+test("Tipp auf den Haken ruft abhaken(id, true)", async () => {
   const ziel = document.body.appendChild(document.createElement("div"));
   const a = aktionen();
   zeigeListe(ziel, [zeile()], a);
   /** @type {HTMLInputElement} */ (ziel.querySelector("input[type=checkbox]")).click();
-  expect(a.abhaken).toHaveBeenCalledWith("z1", true);
+  await vi.waitFor(() => expect(a.abhaken).toHaveBeenCalledWith("z1", true));
 });
 
 test("Tipp auf den Titel ruft bearbeiten(zeile)", () => {
@@ -73,4 +73,18 @@ test("Erfolgreiches Abhaken lässt den Haken stehen", async () => {
   haken.click();
   await new Promise((r) => setTimeout(r));
   expect(haken.checked).toBe(true);
+});
+
+test("Synchron werfendes Abhaken stellt den Haken zurück", async () => {
+  const ziel = document.body.appendChild(document.createElement("div"));
+  const a = {
+    abhaken: vi.fn(() => {
+      throw new Error("sofort kaputt");
+    }),
+    bearbeiten: vi.fn(),
+  };
+  zeigeListe(ziel, [zeile()], a);
+  const haken = /** @type {HTMLInputElement} */ (ziel.querySelector("input[type=checkbox]"));
+  haken.click();
+  await vi.waitFor(() => expect(haken.checked).toBe(false));
 });

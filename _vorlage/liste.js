@@ -28,9 +28,11 @@ export function zeigeListe(ziel, zeilen, aktionen) {
       haken.checked = z.erledigt;
       haken.addEventListener("click", () => {
         const wert = haken.checked;
-        Promise.resolve(aktionen.abhaken(z.id, wert)).catch(() => {
-          haken.checked = !wert;
-        });
+        Promise.resolve()
+          .then(() => aktionen.abhaken(z.id, wert))
+          .catch(() => {
+            haken.checked = !wert;
+          });
       });
       return h(
         "li",

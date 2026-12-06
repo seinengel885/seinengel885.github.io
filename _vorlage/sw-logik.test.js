@@ -56,6 +56,7 @@ describe("leseNutzlast", () => {
     };
     expect(l.leseNutzlast(kaputt).titel).toBe("Erinnerung");
     expect(l.leseNutzlast(undefined).titel).toBe("Erinnerung");
+    expect(l.leseNutzlast({ json: () => ({ titel: "", text: "x" }) }).titel).toBe("Erinnerung");
     expect(l.leseNutzlast({ json: () => null }).titel).toBe("Erinnerung");
   });
 });

@@ -55,7 +55,7 @@ const pushKnopf = /** @type {HTMLButtonElement} */ (document.getElementById("vl-
 const pushZeigen = async () => {
   pushKnopf.textContent = TEXTE[quelle.demo ? "nicht-erlaubt" : await pushStatus()];
 };
-pushZeigen();
+pushZeigen().catch(console.error);
 pushKnopf.addEventListener("click", async () => {
   // Erlaubnis nur im Klick (iOS-Pflicht); in der Demo nur Hinweis.
   if (quelle.demo) return toast("Demo: keine echten Mitteilungen.");
