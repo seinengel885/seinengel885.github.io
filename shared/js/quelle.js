@@ -5,7 +5,7 @@ import { tabelle } from "./tabelle.js";
 
 /** @typedef {import("./tabelle.js").Tabelle} Tabelle */
 /** @typedef {import("./tabelle.js").Zeile} Zeile */
-/** @typedef {{ titel: string, text: string, ziel_url: string, faellig_um: string }} Mitteilung */
+/** @typedef {import('../types/db.js').TablesInsert<'kern_mitteilungen'>} Mitteilung */
 
 const DEMO_PERSON = { id: "demo", email: "probe@example.invalid", name: "Probe-Person" };
 

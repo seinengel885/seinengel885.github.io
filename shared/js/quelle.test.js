@@ -25,7 +25,7 @@ test("Demo: mitteilen ist ein no-op", async () => {
   globalThis.DEMO = true;
   const q = oeffneQuelle({});
   await expect(
-    q.mitteilen({ titel: "a", text: "b", ziel_url: "/", faellig_um: "2026-01-01T00:00:00Z" }),
+    q.mitteilen({ app: "probe", titel: "a", text: "b", ziel_url: "/", faellig_um: "2026-01-01T00:00:00Z" }),
   ).resolves.toBeUndefined();
 });
 

@@ -76,6 +76,7 @@ pushKnopf.addEventListener("click", async () => {
 document.getElementById("vl-test")?.addEventListener("click", () =>
   mitMeldung(async () => {
     await quelle.mitteilen({
+      app: "vorlage",
       titel: "Test",
       text: "Push funktioniert.",
       ziel_url: "/_vorlage/",
