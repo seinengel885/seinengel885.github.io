@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vorlage</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f8f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vorlage">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../shared/css/alle.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="b-sicherheitsstreifen"></div>
+<main id="vl-inhalt" hidden>
+  <header class="b-kopf vl-kopf">
+    <div class="vl-kopf__links">
+      <a class="vl-zurueck" href="../">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" role="img"><title>Zur Startseite</title><path d="M15 6l-6 6 6 6"/></svg>
+      </a>
+      <h1 class="b-kopf__titel">Vorlage</h1>
+    </div>
+    <button type="button" class="b-knopf b-knopf--leise" id="vl-neu">Neu</button>
+  </header>
+  <div id="vl-liste" class="vl-liste"></div>
+</main>
+<script src="../shared/vendor/supabase-js-2.117.3.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/version.js"></script>
+<script src="../shared/footer.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
