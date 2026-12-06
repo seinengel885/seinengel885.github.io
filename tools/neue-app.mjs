@@ -2,9 +2,11 @@
 
      node tools/neue-app.mjs <ordner> "<Name>" <praefix_> <css->
      node tools/neue-app.mjs probe-app "Probe-App" probe_ pb-
+     node tools/neue-app.mjs probe-app "Probe-App" probe_ pb- --ohne-erinnerungen
 
    Ersetzt nur echte Vorkommen: CSS-Präfix `vl-`, Tabellenpräfix `vorlage_`, App-Kennung `"vorlage"`, Ziel-Adresse
    `/_vorlage/`, Anzeigename (Titel, Manifest, Kommentare). Binärdateien (Icons) bleiben unverändert.
+   Mit `--ohne-erinnerungen` fallen alle Push-Teile weg (Modul, Service Worker, Knöpfe, Tests).
    Die Migration der Vorlage wird nicht kopiert (Skill `schema-aenderung`). */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -86,16 +88,43 @@ function ersetze(text, { ordner, name, praefix, css }) {
     .replace(/verlinkt die Vorlage/, () => `verlinkt ${name}`);
 }
 
+const PUSH_DATEIEN = /^(erinnerungen\.js|sw\.js|sw-logik(\.test)?\.js|e2e\/erinnerungen\.spec\.js)$/;
+const MARKER_BLOCK =
+  /^[ \t]*(?:<!-- |\/\* )erinnerungen:anfang(?: -->| \*\/)\n[\s\S]*?^[ \t]*(?:<!-- |\/\* )erinnerungen:ende(?: -->| \*\/)\n/gm;
+const ERINNERUNGS_ZEILE = /^.*erinnerungen\.js".*\n|^.*richteErinnerungenEin\(.*\n\n?/gm;
+
+/**
+ * Entfernt alle Push-Teile aus den geplanten Dateien und prüft, dass nichts übrig bleibt.
+ * @param {{pfad: string, inhalt: string|Buffer}[]} dateien
+ * @returns {{pfad: string, inhalt: string|Buffer}[]}
+ */
+function ohneErinnerungen(dateien) {
+  const rest = dateien
+    .filter((d) => !PUSH_DATEIEN.test(d.pfad))
+    .map((d) =>
+      typeof d.inhalt === "string"
+        ? { pfad: d.pfad, inhalt: d.inhalt.replace(MARKER_BLOCK, "").replace(ERINNERUNGS_ZEILE, "") }
+        : d,
+    );
+  for (const d of rest) {
+    if (typeof d.inhalt === "string" && /push|sw\.js|mitteilen|erinnerungen:/i.test(d.inhalt)) {
+      throw new Error(`Erinnerungen: Push-Bezug in ${d.pfad} übrig geblieben, Marker in der Vorlage ergänzen`);
+    }
+  }
+  return rest;
+}
+
 /**
  * Plant die Dateien einer neuen App aus `_vorlage/` (rein, schreibt nichts).
- * @param {{ordner: string, name: string, praefix: string, css: string, wurzel?: string}} opt `wurzel`: Repo-Wurzel (Standard: dieses Repo)
+ * @param {{ordner: string, name: string, praefix: string, css: string, wurzel?: string, erinnerungen?: boolean}} opt `wurzel`: Repo-Wurzel (Standard: dieses Repo); `erinnerungen`: Push-Teile behalten (Standard: ja)
  * @returns {{dateien: {pfad: string, inhalt: string|Buffer}[]}}
  */
 export function planeNeueApp(opt) {
   const wurzel = opt.wurzel ?? REPO;
   pruefe(opt, wurzel);
   if (existsSync(join(wurzel, opt.ordner))) throw new Error(`Ordner ist schon vorhanden: ${opt.ordner}`);
-  const dateien = lies(join(wurzel, "_vorlage")).map(({ pfad, inhalt }) => {
+  /** @type {{pfad: string, inhalt: string|Buffer}[]} */
+  let dateien = lies(join(wurzel, "_vorlage")).map(({ pfad, inhalt }) => {
     const ziel = pfad === "e2e/vorlage.spec.js" ? `e2e/${opt.ordner}.spec.js` : pfad;
     if (typeof inhalt !== "string") return { pfad: ziel, inhalt };
     if (pfad === "app.json") {
@@ -106,6 +135,7 @@ export function planeNeueApp(opt) {
     }
     return { pfad: ziel, inhalt: ersetze(inhalt, opt) };
   });
+  if (opt.erinnerungen === false) dateien = ohneErinnerungen(dateien);
   for (const d of dateien) {
     if (typeof d.inhalt === "string" && /(?<![A-Za-z0-9])vorlage|(?<!\w)-{0,2}vl-/i.test(d.inhalt)) {
       throw new Error(
@@ -118,7 +148,7 @@ export function planeNeueApp(opt) {
 
 /**
  * Schreibt die geplante App nach `<wurzel>/<ordner>`.
- * @param {{ordner: string, name: string, praefix: string, css: string, wurzel?: string}} opt
+ * @param {{ordner: string, name: string, praefix: string, css: string, wurzel?: string, erinnerungen?: boolean}} opt
  * @returns {number} Zahl der Dateien
  */
 export function schreibeNeueApp(opt) {
@@ -133,9 +163,11 @@ export function schreibeNeueApp(opt) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [ordner, name, praefix, css] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const erinnerungen = !args.includes("--ohne-erinnerungen");
+  const [ordner, name, praefix, css] = args.filter((a) => !a.startsWith("--"));
   if (!ordner || !name || !praefix || !css) {
-    throw new Error('Aufruf: node tools/neue-app.mjs <ordner> "<Name>" <praefix_> <css->');
+    throw new Error('Aufruf: node tools/neue-app.mjs <ordner> "<Name>" <praefix_> <css-> [--ohne-erinnerungen]');
   }
-  console.log(`${schreibeNeueApp({ ordner, name, praefix, css })} Dateien nach ${ordner}/ geschrieben`);
+  console.log(`${schreibeNeueApp({ ordner, name, praefix, css, erinnerungen })} Dateien nach ${ordner}/ geschrieben`);
 }

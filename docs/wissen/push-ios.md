@@ -9,3 +9,10 @@ Quellen: WebKit-Blog „Web Push for Web Apps on iOS and iPadOS“ (iOS 16.4); M
 - **Stille Pushes vermeiden:** Jede Push-Nachricht muss eine sichtbare Mitteilung zeigen (`userVisibleOnly: true`); auch bei kaputter Nutzlast ein Ersatztitel anzeigen. Safari kann das Abo sonst entziehen (auf dem Gerät bestätigen, ab wie vielen).
 - **Ziel-Adresse:** nur Pfade derselben Seite, die Datenbank prüft `ziel_url like '/%'`; der Service Worker fällt bei fremder Herkunft auf den Scope zurück.
 - **Test-Mitteilung:** In der Vorlage der Knopf „Test-Mitteilung in 1 Minute“ (Eintrag in `kern_mitteilungen`, Versand durch den Minutentakt). Auf dem Gerät prüfen, nicht im Headless-Browser.
+
+## Neue App mit Erinnerungen
+- Migrationsmuster: `supabase/migrations/20261206120355_vorlage_erinnerung.sql` (Erinnerungs-Trigger auf der App-Tabelle).
+- Im Trigger `app = '<ordner>'` und `ziel_url = '/<ordner>/'` setzen; gleiche Kennung wie `erinnerungen.js` nach dem Kopieren.
+- `revoke execute on function … from public, anon, authenticated, service_role` für die Trigger-Funktion.
+- Ohne Erinnerungen: `node tools/neue-app.mjs … --ohne-erinnerungen`, keine Erinnerungs-Migration.
+- iOS-Regeln: siehe oben (nur Home-Bildschirm-App, Erlaubnis nur im Klick, keine stillen Pushes).
