@@ -46,7 +46,7 @@
   Nur in der Home-Bildschirm-App Sichtbares (z. B. Tastatur): Bildschirmfotos aus Playwright.
 - Vorschau: Artifact-Tool, `file_path` = `<ziel>/index.html`, `root` = `<ziel>`, `files` = Dateiliste; immer dieselbe Vorschau je App aktualisieren (neue Sitzung: erst `action: "read"`, dann mit `url` veröffentlichen).
   Einkaufsplaner: Befehl und Link in `einkaufsplaner/CLAUDE.md`; neue Apps: `node tools/vorschau-app.mjs <ordner> <ziel>`.
-  Vorlage-App (`_vorlage`): Link: VORLAGE_LINK
+  Vorlage-App (`_vorlage`): Link: https://claude.ai/artifact/ARby6KU2ED3z24NKthU2Bv
 - **Ungefragt:** Vor jeder Antwort, die eine Änderung am Code meldet, die Vorschau neu bauen und veröffentlichen, und den Link in der ersten Antwort jeder Sitzung nennen.
   Der Nutzer kommentiert direkt in der Vorschau; diese Kommentare kommen als „Artifact comment“ hier an und werden im jeweiligen Thread beantwortet.
 - Ist eine Änderung fertig und getestet, fragt Claude, ob sie live gehen soll. Nach Zustimmung direkt auf `main` pushen (GitHub Pages liefert von `main` aus) –
