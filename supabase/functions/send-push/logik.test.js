@@ -38,7 +38,7 @@ describe("verarbeite", () => {
     const d = deps({ sende: vi.fn(async () => ({ status: 404 })) });
     expect(await verarbeite(d)).toEqual({ gesendet: 0, fehler: 1 });
     expect(d.loescheAbo).toHaveBeenCalledTimes(2);
-    expect(d.markiere).toHaveBeenCalledWith("m1", "kein gültiges Abo");
+    expect(d.markiere).toHaveBeenCalledWith("m1", "kein gültiges Abo (Status 404)");
   });
 
   it("ohne Abo: Fehler 'kein Abo', kein Senden", async () => {
@@ -73,5 +73,34 @@ describe("verarbeite", () => {
     expect(await verarbeite(d)).toEqual({ gesendet: 1, fehler: 1 });
     expect(d.markiere).toHaveBeenCalledWith("m1", "Netz weg");
     expect(d.markiere).toHaveBeenCalledWith("m2", null);
+  });
+});
+
+describe("verarbeite (Fehlerfälle)", () => {
+  it("Fehler beim Markieren bricht die Schleife nicht ab", async () => {
+    const d = deps({
+      holeFaellige: vi.fn(async () => [mitteilung("m1"), mitteilung("m2")]),
+      markiere: vi.fn(async (/** @type {string} */ id) => {
+        if (id === "m1") throw new Error("DB weg");
+      }),
+    });
+    expect(await verarbeite(d)).toEqual({ gesendet: 2, fehler: 0 });
+    expect(d.markiere).toHaveBeenCalledTimes(2);
+  });
+
+  it("letzter HTTP-Status steht im Fehlertext", async () => {
+    const d = deps({ sende: vi.fn(async () => ({ status: 403 })) });
+    await verarbeite(d);
+    expect(d.markiere).toHaveBeenCalledWith("m1", "kein gültiges Abo (Status 403)");
+  });
+
+  it("Fehler beim Abholen der Abos wird mit Ursache markiert", async () => {
+    const d = deps({
+      holeAbos: vi.fn(async () => {
+        throw new Error("DB weg");
+      }),
+    });
+    expect(await verarbeite(d)).toEqual({ gesendet: 0, fehler: 1 });
+    expect(d.markiere).toHaveBeenCalledWith("m1", "DB weg");
   });
 });

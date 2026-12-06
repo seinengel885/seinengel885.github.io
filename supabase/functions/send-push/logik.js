@@ -22,11 +22,13 @@ async function sendeMitteilung(d, m) {
   if (abos.length === 0) return "kein Abo";
   const nutzlast = JSON.stringify({ titel: m.titel, text: m.text, url: m.ziel_url });
   let gueltig = 0;
+  let letzterStatus = 0;
   /** @type {unknown} */
   let letzterFehler = null;
   for (const abo of abos) {
     try {
       const { status } = await d.sende(abo, nutzlast);
+      letzterStatus = status;
       if (ABGELAUFEN.includes(status)) await d.loescheAbo(abo.id);
       else if (status >= 200 && status < 300) gueltig++;
     } catch (e) {
@@ -35,7 +37,7 @@ async function sendeMitteilung(d, m) {
   }
   if (gueltig > 0) return null;
   if (letzterFehler) throw letzterFehler;
-  return "kein gültiges Abo";
+  return `kein gültiges Abo (Status ${letzterStatus})`;
 }
 
 /**
@@ -53,7 +55,11 @@ export async function verarbeite(d) {
     } catch (e) {
       meldung = e instanceof Error ? e.message : String(e);
     }
-    await d.markiere(m.id, meldung);
+    try {
+      await d.markiere(m.id, meldung);
+    } catch (e) {
+      console.error("Markieren fehlgeschlagen", m.id, e);
+    }
     if (meldung === null) gesendet++;
     else fehler++;
   }

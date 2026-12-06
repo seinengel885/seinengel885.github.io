@@ -52,8 +52,8 @@ const TEXTE = {
 };
 const pushKnopf = /** @type {HTMLButtonElement} */ (document.getElementById("vl-push"));
 // Demo: nichts Echtes (kein Service Worker, keine Erlaubnisfrage).
-const pushZeigen = () => {
-  pushKnopf.textContent = TEXTE[quelle.demo ? "nicht-erlaubt" : pushStatus()];
+const pushZeigen = async () => {
+  pushKnopf.textContent = TEXTE[quelle.demo ? "nicht-erlaubt" : await pushStatus()];
 };
 pushZeigen();
 pushKnopf.addEventListener("click", async () => {
@@ -70,7 +70,7 @@ pushKnopf.addEventListener("click", async () => {
     console.error(fehler);
     toast("Das hat nicht geklappt.");
   }
-  pushZeigen();
+  await pushZeigen();
 });
 
 document.getElementById("vl-test")?.addEventListener("click", () =>

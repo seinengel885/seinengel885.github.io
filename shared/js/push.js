@@ -14,16 +14,21 @@ export function urlB64ZuBytes(s) {
   return Uint8Array.from(atob(b64), (z) => z.charCodeAt(0));
 }
 
+/** Gibt es Push in dieser Umgebung? Auf dem iPhone fehlt `PushManager` außerhalb der Home-Bildschirm-App. */
+function pushUnterstuetzt() {
+  return "PushManager" in window && "serviceWorker" in navigator && typeof Notification !== "undefined";
+}
+
 /**
- * Aktueller Stand der Mitteilungen. Auf dem iPhone fehlt `PushManager` außerhalb der Home-Bildschirm-App.
- * @returns {PushStatus}
+ * Aktueller Stand der Mitteilungen: „aktiv“ nur mit Erlaubnis UND vorhandenem Push-Abo dieses Geräts.
+ * @returns {Promise<PushStatus>}
  */
-export function pushStatus() {
-  if (!("PushManager" in window) || !("serviceWorker" in navigator) || typeof Notification === "undefined") {
-    return "nicht-unterstuetzt";
-  }
+export async function pushStatus() {
+  if (!pushUnterstuetzt()) return "nicht-unterstuetzt";
   if (Notification.permission === "denied") return "abgelehnt";
-  return Notification.permission === "granted" ? "aktiv" : "nicht-erlaubt";
+  if (Notification.permission !== "granted") return "nicht-erlaubt";
+  const registrierung = await navigator.serviceWorker.getRegistration();
+  return (await registrierung?.pushManager.getSubscription()) ? "aktiv" : "nicht-erlaubt";
 }
 
 /**
@@ -33,8 +38,9 @@ export function pushStatus() {
  * @returns {Promise<'aktiv'|'abgelehnt'|'nicht-unterstuetzt'>}
  */
 export async function pushAktivieren({ swUrl, scope, speichern }) {
-  const stand = pushStatus();
-  if (stand === "nicht-unterstuetzt" || stand === "abgelehnt") return stand;
+  // Ohne await vor der Erlaubnisfrage (iOS verlangt die Nutzergeste), daher nur synchrone Prüfungen.
+  if (!pushUnterstuetzt()) return "nicht-unterstuetzt";
+  if (Notification.permission === "denied") return "abgelehnt";
   const erlaubnis = await Notification.requestPermission();
   if (erlaubnis !== "granted") return "abgelehnt";
   await navigator.serviceWorker.register(swUrl, { scope });
