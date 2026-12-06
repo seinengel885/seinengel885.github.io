@@ -286,6 +286,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      kern_mitteilungen_beanspruchen: {
+        Args: { anzahl?: number }
+        Returns: { id: string; empfaenger: string; titel: string; text: string; ziel_url: string }[]
+      }
       kern_push_token_ok: { Args: { t: string }; Returns: boolean }
       kern_verlauf_an: { Args: { t: unknown }; Returns: undefined }
     }
