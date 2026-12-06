@@ -14,7 +14,8 @@ begin
   end if;
   delete from public.kern_mitteilungen
     where app = 'vorlage' and quelle_id = new.id and gesendet_um is null;
-  if new.erinnerung_um is not null and new.erinnerung_um > now() and not new.erledigt then
+  if new.erinnerung_um is not null and new.erinnerung_um > now() and not new.erledigt
+     and coalesce(auth.uid(), new.geaendert_von) is not null then
     insert into public.kern_mitteilungen (empfaenger, app, quelle_id, titel, ziel_url, faellig_um)
       values (coalesce(auth.uid(), new.geaendert_von), 'vorlage', new.id, new.titel, '/_vorlage/', new.erinnerung_um);
   end if;
