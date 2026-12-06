@@ -99,6 +99,55 @@ export type Database = {
         }
         Relationships: []
       }
+      kern_mitteilungen: {
+        Row: {
+          app: string
+          empfaenger: string
+          erstellt_am: string
+          faellig_um: string
+          fehler: string | null
+          geaendert_am: string
+          geaendert_von: string | null
+          gesendet_um: string | null
+          id: string
+          quelle_id: string | null
+          text: string
+          titel: string
+          ziel_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          app: string
+          empfaenger?: string
+          erstellt_am?: string
+          faellig_um: string
+          fehler?: string | null
+          geaendert_am?: string
+          geaendert_von?: string | null
+          gesendet_um?: string | null
+          id?: string
+          quelle_id?: string | null
+          text?: string
+          titel: string
+          ziel_url: string
+        }
+        Update: {
+          app?: string
+          empfaenger?: string
+          erstellt_am?: string
+          faellig_um?: string
+          fehler?: string | null
+          geaendert_am?: string
+          geaendert_von?: string | null
+          gesendet_um?: string | null
+          id?: string
+          quelle_id?: string | null
+          text?: string
+          titel?: string
+          ziel_url?: string
+        }
+        Relationships: []
+      }
       kern_privat_begriffe: {
         Row: {
           begriff: string
@@ -121,6 +170,43 @@ export type Database = {
           geaendert_am?: string
           geaendert_von?: string | null
           id?: string
+        }
+        Relationships: []
+      }
+      kern_push_abos: {
+        Row: {
+          auth_schluessel: string
+          benutzer: string
+          endpoint: string
+          erstellt_am: string
+          geaendert_am: string
+          geaendert_von: string | null
+          geraet: string | null
+          id: string
+          p256dh: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_schluessel: string
+          benutzer?: string
+          endpoint: string
+          erstellt_am?: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          geraet?: string | null
+          id?: string
+          p256dh: string
+        }
+        Update: {
+          auth_schluessel?: string
+          benutzer?: string
+          endpoint?: string
+          erstellt_am?: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          geraet?: string | null
+          id?: string
+          p256dh?: string
         }
         Relationships: []
       }
@@ -200,6 +286,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      kern_push_token_ok: { Args: { t: string }; Returns: boolean }
       kern_verlauf_an: { Args: { t: unknown }; Returns: undefined }
     }
     Enums: {
