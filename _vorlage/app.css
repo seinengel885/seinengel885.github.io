@@ -1,0 +1,40 @@
+/* Vorlage: nur, was die Bausteine nicht abdecken. */
+.vl-kopf {
+  padding-block: var(--abst-2);
+}
+.vl-zurueck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tipp);
+  height: var(--tipp);
+  margin-left: calc(var(--abst-2) * -1);
+  color: var(--akzent);
+}
+.vl-kopf__links {
+  display: flex;
+  align-items: center;
+  gap: var(--abst-1);
+}
+.vl-titel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.vl-erledigt .vl-titel {
+  color: var(--leise);
+  text-decoration: line-through;
+}
+.vl-formular {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abst-3);
+}
+.vl-fuss {
+  margin: var(--abst-2) calc(var(--abst-4) * -1) calc(var(--abst-4) * -1);
+}
+.vl-liste {
+  margin-top: var(--abst-3);
+}
