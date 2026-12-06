@@ -62,6 +62,34 @@ describe("pruefeMigration", () => {
     expect(m.length).toBeGreaterThan(0);
     expect(m.every((z) => /is_allowed/.test(z))).toBe(true);
   });
+  it("meldet fehlendes with check bei for all, insert und update", () => {
+    const ohneCheck = bauen().replace(" with check ((select private.is_allowed()))", "");
+    expect(einzeln(ohneCheck).join("|")).toMatch(/with check/);
+    for (const art of ["insert", "update"]) {
+      const sql = bauen().replace("for all", `for ${art}`).replace(" with check ((select private.is_allowed()))", "");
+      expect(einzeln(sql).join("|")).toMatch(/with check/);
+    }
+  });
+  it("verlangt bei select und delete kein with check", () => {
+    const sql = bauen().replace("for all", "for select").replace(" with check ((select private.is_allowed()))", "");
+    expect(einzeln(sql)).toEqual([]);
+  });
+  it("meldet 'or true' und Klauseln ohne is_allowed", () => {
+    const oder = bauen().replace("using ((select private.is_allowed()))", "using ((select private.is_allowed()) or true)");
+    expect(einzeln(oder).join("|")).toMatch(/using/);
+    const check = bauen().replace("with check ((select private.is_allowed()))", "with check (true)");
+    expect(einzeln(check).join("|")).toMatch(/with check/);
+    const fremd = bauen().replace("using ((select private.is_allowed()))", "using (auth.uid() is not null)");
+    expect(einzeln(fremd).join("|")).toMatch(/using/);
+  });
+  it("prüft Richtlinien auch ohne zugehörige create table", () => {
+    const sql = "create policy p on public.kern_a for all to authenticated using (true) with check (true);";
+    expect(einzeln(sql)).toHaveLength(2);
+  });
+  it("meldet eine Richtlinie ganz ohne using", () => {
+    const sql = "create policy p on public.kern_a for select to authenticated;";
+    expect(einzeln(sql).join("|")).toMatch(/using/);
+  });
   it("meldet timestamp ohne Zeitzone", () => {
     const m = einzeln(bauen({ extra: [["faellig timestamp", "x"]] }));
     expect(m).toHaveLength(1);

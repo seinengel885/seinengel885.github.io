@@ -121,6 +121,29 @@ function pruefeSpaltenUndSchluessel({ spalten, fremd }, tab, text, melde) {
 }
 
 /**
+ * Prüft jede `create policy`: using und (bei all/insert/update) with check müssen `private.is_allowed()` enthalten, ohne `or`.
+ * @param {string} text bereinigte Migration
+ * @param {(m: string, index: number) => void} melde
+ */
+function pruefeRichtlinien(text, melde) {
+  for (const p of text.matchAll(/create\s+policy\s+("[^"]*"|\w+)\s+on\s+[\w."]+([^;]*)/gi)) {
+    const rest = p[2];
+    const art = rest.match(/\bfor\s+(all|select|insert|update|delete)\b/i)?.[1].toLowerCase() ?? "all";
+    const klausel = (/** @type {RegExp} */ re) => {
+      const i = rest.search(re);
+      return i < 0 ? null : klammerKoerper(rest, rest.indexOf("(", i));
+    };
+    const pruefe = (/** @type {string} */ name, /** @type {string | null} */ body) => {
+      if (body === null || !flach(body).includes(POLITIK) || /\bor\b/i.test(body)) {
+        melde(`Richtlinie ${p[1]}: ${name} ohne ${POLITIK} (oder mit "or")`, p.index ?? 0);
+      }
+    };
+    if (art !== "insert") pruefe("using", klausel(/\busing\s*\(/i));
+    if (["all", "insert", "update"].includes(art)) pruefe("with check", klausel(/\bwith\s+check\s*\(/i));
+  }
+}
+
+/**
  * Prüft die Migration auf die Regeln des App-Fundaments (nur Tabellen im Schema public).
  * @param {string} pfad
  * @param {string} sql
@@ -170,12 +193,11 @@ export function pruefeMigration(pfad, sql, praefixe) {
       .filter((a) => new RegExp(`^\\s*create\\s+policy\\b[^;]*?\\son\\s+${tab}\\s`, "i").test(`${a} `));
     if (richtlinien.length === 0) {
       if (!tabKommentar?.includes("ohne Richtlinie:")) melde("Richtlinie fehlt");
-    } else if (richtlinien.some((r) => !flach(r).includes(POLITIK))) {
-      melde(`Richtlinie ohne ${POLITIK}`);
     }
 
     if (!protokoll && !new RegExp(`kern_verlauf_an\\s*\\(\\s*'${tab}'`, "i").test(text)) melde("kern_verlauf_an fehlt");
   }
+  pruefeRichtlinien(text, (m, index) => meldungen.push(`${pfad}:${text.slice(0, index).split("\n").length} ${m}`));
   for (const a of text.matchAll(
     /alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\.)?("?\w+"?)\s+(add\b[^;]*)/gi,
   )) {
