@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pruefeMigration } from "./pruefe-migrationen.mjs";
+import { pruefeMigration, pruefeRechte } from "./pruefe-migrationen.mjs";
 
 const pfad = "supabase/migrations/20261205000000_a.sql";
 
@@ -186,3 +186,32 @@ describe("pruefeMigration", () => {
   });
 });
 
+
+describe("pruefeRechte", () => {
+  const tab = (/** @type {string} */ k = "x") =>
+    `create table public.vorlage_x (id uuid);\ncomment on table public.vorlage_x is '${k}';`;
+  const rev = "revoke all on public.vorlage_x from anon, authenticated, service_role;";
+  const gr = "grant select, insert on public.vorlage_x to authenticated;";
+  const lauf = (/** @type {string[]} */ ...sqls) =>
+    pruefeRechte(sqls.map((sql, i) => ({ pfad: `supabase/migrations/2026120500000${i}_a.sql`, sql })));
+  it("lässt revoke und grant zu, auch in späterer Datei", () => {
+    expect(lauf(`${tab()}\n${rev}\n${gr}`)).toEqual([]);
+    expect(lauf(tab(), `${rev}\n${gr}`)).toEqual([]);
+    expect(lauf(tab(), "revoke all on public.vorlage_y, public.vorlage_x from anon, authenticated;", gr)).toEqual([]);
+  });
+  it("meldet fehlendes revoke oder grant", () => {
+    expect(lauf(`${tab()}\n${gr}`)[0]).toMatch(/vorlage_x.*revoke/);
+    expect(lauf(`${tab()}\n${rev}`)[0]).toMatch(/vorlage_x.*grant/);
+  });
+  it("erlaubt bei „ohne Richtlinie“ keinen grant", () => {
+    expect(lauf(`${tab("ohne Richtlinie: Dienst")}\n${rev}`)).toEqual([]);
+    expect(lauf(`${tab("ohne Richtlinie: Dienst")}\n${rev}\n${gr}`)[0]).toMatch(/ohne Richtlinie.*grant/);
+  });
+  it("verbietet grant an anon oder public", () => {
+    expect(lauf(`${tab()}\n${rev}\n${gr}\ngrant select on public.vorlage_x to anon;`)[0]).toMatch(/anon/);
+    expect(lauf(`${tab()}\n${rev}\n${gr}\ngrant select on public.vorlage_x to public;`)[0]).toMatch(/public/);
+  });
+  it("ignoriert Tabellen vor der ersten Version", () => {
+    expect(pruefeRechte([{ pfad: "supabase/migrations/20261101133507_a.sql", sql: "create table public.x (a text);" }])).toEqual([]);
+  });
+});
