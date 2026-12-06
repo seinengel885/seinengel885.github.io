@@ -16,6 +16,16 @@ describe("pruefeEintrag", () => {
       "Die Erinnerung liegt in der Vergangenheit.",
     );
   });
+  it("lässt eine unveränderte, schon vergangene Erinnerung beim Bearbeiten zu", () => {
+    const alt = "2026-12-04T09:59:00+01:00";
+    expect(pruefeEintrag({ titel: "neu", erinnerung_um: alt }, jetzt, alt)).toBeNull();
+  });
+  it("verlangt bei geänderter Erinnerung weiterhin die Zukunft", () => {
+    const alt = "2026-12-04T09:00:00+01:00";
+    expect(pruefeEintrag({ titel: "a", erinnerung_um: "2026-12-04T09:59:00+01:00" }, jetzt, alt)).toBe(
+      "Die Erinnerung liegt in der Vergangenheit.",
+    );
+  });
   it("akzeptiert fehlende oder künftige Erinnerung", () => {
     expect(pruefeEintrag({ titel: "a", erinnerung_um: null }, jetzt)).toBeNull();
     expect(pruefeEintrag({ titel: "a" }, jetzt)).toBeNull();

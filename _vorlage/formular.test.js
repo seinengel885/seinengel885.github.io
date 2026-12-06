@@ -55,3 +55,22 @@ test("Löschen nur bei vorhandenem Eintrag", () => {
   bearbeite(null, async () => {}, undefined);
   expect(document.querySelector("[data-loeschen]")).toBeNull();
 });
+
+test("Bearbeiten: Titel ändern geht, solange die vergangene Erinnerung unverändert bleibt", async () => {
+  const speichern = vi.fn(async () => {});
+  const alt = "2020-01-01T08:30:00.000Z";
+  bearbeite(/** @type {any} */ ({ id: "x", titel: "Alt", erledigt: false, erinnerung_um: alt }), speichern);
+  feld().value = "Neu";
+  speichernKnopf().click();
+  await vi.waitFor(() => expect(speichern).toHaveBeenCalledWith({ titel: "Neu", erinnerung_um: alt }));
+});
+
+test("Bearbeiten: eine neu gesetzte vergangene Erinnerung wird abgelehnt", () => {
+  const speichern = vi.fn(async () => {});
+  bearbeite(/** @type {any} */ ({ id: "x", titel: "Alt", erledigt: false, erinnerung_um: null }), speichern);
+  const zeit = /** @type {HTMLInputElement} */ (document.querySelector("input[name=erinnerung]"));
+  zeit.value = "2020-01-01T08:30";
+  speichernKnopf().click();
+  expect(document.querySelector("[role=alert]")?.textContent).toContain("Vergangenheit");
+  expect(speichern).not.toHaveBeenCalled();
+});
