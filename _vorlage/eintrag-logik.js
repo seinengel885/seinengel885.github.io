@@ -1,6 +1,6 @@
 /** Reine Logik der Vorlage-App (ohne DOM): Prüfung, Sortierung, Zeitanzeige. */
 
-/** @typedef {import("../shared/types/db.js").Database["public"]["Tables"]["vorlage_eintraege"]["Row"]} Eintrag */
+/** @typedef {import("../shared/types/db.js").Tables<"vorlage_eintraege">} Eintrag */
 
 const ZONE = "Europe/Berlin";
 const TITEL_MAX = 200;

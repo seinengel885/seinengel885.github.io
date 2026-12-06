@@ -13,17 +13,38 @@ import { fileURLToPath } from "node:url";
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const TEXT = /\.(css|js|html|json|webmanifest|svg)$/;
 
+const RESERVIERT = ["kern_", "docs_", "allowed_", "private_"];
+
 /**
  * Prüft die Angaben für eine neue App.
  * @param {{ordner: string, name: string, praefix: string, css: string}} o
+ * @param {string} wurzel Repo-Wurzel (für vorhandene Apps)
  */
-function pruefe({ ordner, name, praefix, css }) {
+function pruefe({ ordner, name, praefix, css }, wurzel) {
   if (!/^[a-z][a-z0-9-]*$/.test(ordner)) throw new Error(`Ordner ungültig (a-z, 0-9, -): ${ordner}`);
   if (!/^[a-z][a-z0-9]*_$/.test(praefix))
     throw new Error(`Präfix ungültig (klein, auf _ endend, z. B. todo_): ${praefix}`);
   if (!/^[a-z][a-z0-9]*-$/.test(css)) throw new Error(`CSS-Präfix ungültig (klein, auf - endend, z. B. td-): ${css}`);
   if (!name.trim() || /["<>&\\]/.test(name)) throw new Error(`Name ungültig: ${name}`);
   if (css === "vl-" || praefix === "vorlage_") throw new Error("Präfix der Vorlage nicht erlaubt");
+  if (RESERVIERT.includes(praefix)) throw new Error(`Präfix reserviert (Datenbank-Kern): ${praefix}`);
+  for (const a of vorhandeneApps(wurzel).filter((x) => x.ordner !== ordner)) {
+    if (a.praefix === praefix) throw new Error(`Präfix schon vergeben (${a.ordner}): ${praefix}`);
+    if (a.css === css) throw new Error(`CSS-Präfix schon vergeben (${a.ordner}): ${css}`);
+  }
+}
+
+/**
+ * Liest die `app.json` aller Ordner direkt unter `wurzel`.
+ * @param {string} wurzel
+ * @returns {{ordner: string, praefix?: string, css?: string}[]}
+ */
+function vorhandeneApps(wurzel) {
+  return readdirSync(wurzel, { withFileTypes: true }).flatMap((e) => {
+    const datei = join(wurzel, e.name, "app.json");
+    if (!e.isDirectory() || !existsSync(datei)) return [];
+    return [{ ordner: e.name, ...JSON.parse(readFileSync(datei, "utf8")) }];
+  });
 }
 
 /**
@@ -48,20 +69,21 @@ function lies(wurzel, ordner = wurzel) {
  * @returns {string}
  */
 function ersetze(text, { ordner, name, praefix, css }) {
+  // Funktions-Replacer: `$&`, `$1` usw. in Werten werden nicht ausgewertet.
   return text
-    .replace(/(?<![\w-])vl-/g, css) // CSS-Klasse, Variable, Element-Id
-    .replace(/(?<!\w)vorlage_/g, praefix) // Tabellen-/Funktionsname
-    .replace(/\bapp: "vorlage"/g, `app: "${ordner}"`) // App-Kennung in mitteilen
-    .replace(/\/_vorlage\//g, `/${ordner}/`) // Ziel-Adresse, Test-Seite
-    .replace(/"_vorlage\//g, `"${ordner}/`) // Link auf der Startseite
-    .replace(/\/vorlage\//g, `/${ordner}/`) // Scope im Service-Worker-Test
-    .replace(/<title>Vorlage</, `<title>${name}<`)
-    .replace(/content="Vorlage"/g, `content="${name}"`)
-    .replace(/titel">Vorlage</, `titel">${name}<`)
-    .replace(/Service Worker der Vorlage/, `Service Worker von ${name}`)
-    .replace(/Reine Logik der Vorlage-App/, `Reine Logik der App ${name}`)
-    .replace(/^\/\* Vorlage:/, `/* ${name}:`)
-    .replace(/verlinkt die Vorlage/, `verlinkt ${name}`);
+    .replace(/(?<![\w-])(--)?vl-/g, (_, strich = "") => strich + css) // CSS-Klasse, Variable (--vl-), Element-Id
+    .replace(/(?<!\w)vorlage_/g, () => praefix) // Tabellen-/Funktionsname
+    .replace(/\bapp: "vorlage"/g, () => `app: "${ordner}"`) // App-Kennung in mitteilen
+    .replace(/\/_vorlage\//g, () => `/${ordner}/`) // Ziel-Adresse, Test-Seite
+    .replace(/"_vorlage\//g, () => `"${ordner}/`) // Link auf der Startseite
+    .replace(/\/vorlage\//g, () => `/${ordner}/`) // Scope im Service-Worker-Test
+    .replace(/<title>Vorlage</, () => `<title>${name}<`)
+    .replace(/content="Vorlage"/g, () => `content="${name}"`)
+    .replace(/titel">Vorlage</, () => `titel">${name}<`)
+    .replace(/Service Worker der Vorlage/, () => `Service Worker von ${name}`)
+    .replace(/Reine Logik der Vorlage-App/, () => `Reine Logik der App ${name}`)
+    .replace(/^\/\* Vorlage:/, () => `/* ${name}:`)
+    .replace(/verlinkt die Vorlage/, () => `verlinkt ${name}`);
 }
 
 /**
@@ -71,7 +93,7 @@ function ersetze(text, { ordner, name, praefix, css }) {
  */
 export function planeNeueApp(opt) {
   const wurzel = opt.wurzel ?? REPO;
-  pruefe(opt);
+  pruefe(opt, wurzel);
   if (existsSync(join(wurzel, opt.ordner))) throw new Error(`Ordner ist schon vorhanden: ${opt.ordner}`);
   const dateien = lies(join(wurzel, "_vorlage")).map(({ pfad, inhalt }) => {
     const ziel = pfad === "e2e/vorlage.spec.js" ? `e2e/${opt.ordner}.spec.js` : pfad;
@@ -80,15 +102,14 @@ export function planeNeueApp(opt) {
       return { pfad: ziel, inhalt: `${JSON.stringify({ name: opt.name, praefix: opt.praefix, css: opt.css })}\n` };
     }
     if (pfad === "manifest.webmanifest") {
-      const m = { ...JSON.parse(inhalt), name: opt.name, short_name: opt.name };
-      return { pfad: ziel, inhalt: `${JSON.stringify(m, null, 2)}\n` };
+      return { pfad: ziel, inhalt: inhalt.replace(/"(name|short_name)": "[^"]*"/g, (_, k) => `"${k}": "${opt.name}"`) };
     }
     return { pfad: ziel, inhalt: ersetze(inhalt, opt) };
   });
   for (const d of dateien) {
-    if (typeof d.inhalt === "string" && /vorlage/i.test(d.inhalt) && d.pfad !== "icons/icon.svg") {
+    if (typeof d.inhalt === "string" && /(?<![A-Za-z0-9])vorlage|(?<!\w)-{0,2}vl-/i.test(d.inhalt)) {
       throw new Error(
-        `Unersetztes Vorkommen von „Vorlage“ in ${d.pfad}: Ersetzungsliste in tools/neue-app.mjs ergänzen`,
+        `Unersetztes Vorkommen von „Vorlage“ bzw. „vl-“ in ${d.pfad}: Ersetzungsliste in tools/neue-app.mjs ergänzen`,
       );
     }
   }

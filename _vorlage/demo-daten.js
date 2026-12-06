@@ -1,4 +1,4 @@
-/** @type {import('../shared/types/db.js').Database['public']['Tables']['vorlage_eintraege']['Row'][]} */
+/** @type {import('../shared/types/db.js').Tables<'vorlage_eintraege'>[]} */
 export const DEMO_EINTRAEGE = [
   {
     id: "demo-1",

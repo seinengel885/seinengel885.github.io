@@ -8,7 +8,7 @@ description: Legt eine neue App im Projekt an (Kopie von _vorlage/ mit eigenem P
 Nichts Persönliches ins Repo (Namen, Bezüge, Orte nur in der Datenbank). Im Zweifel Testdaten erfinden.
 
 ## Ablauf
-1. **Brainstorming** (`superpowers:brainstorming`): Zweck, Daten, Felder klären. Danach Ordner (`a-z`, `0-9`, `-`), Anzeigename, Tabellenpräfix (`todo_`), CSS-Präfix (`td-`) festlegen. Prüfen, dass beide Präfixe frei sind (`app.json` der anderen Apps, Tabellen `kern_`/`docs*` meiden).
+1. **Brainstorming** (`superpowers:brainstorming`): Zweck, Daten, Felder klären. Danach Ordner (`a-z`, `0-9`, `-`), Anzeigename, Tabellenpräfix (`todo_`), CSS-Präfix (`td-`) festlegen. Beide Präfixe müssen frei sein; das Werkzeug lehnt `kern_`, `docs_`, `allowed_`, `private_` und die Präfixe vorhandener `*/app.json` ab.
 2. **Kopieren:** `node tools/neue-app.mjs <ordner> "<Name>" <praefix_> <css->`
    - Ersetzt `vl-` (CSS-Klasse, Variable, Element-Id), `vorlage_` (Tabellen-/Funktionsname), `app: "vorlage"` (mitteilen),
      `/_vorlage/` → `/<ordner>/` (`ziel_url`, e2e), Name in `index.html` (title, Apple-Titel, Überschrift), `manifest.webmanifest`
@@ -21,11 +21,15 @@ Nichts Persönliches ins Repo (Namen, Bezüge, Orte nur in der Datenbank). Im Zw
    - Eigene Icons in `<ordner>/icons/`: `apple-touch-icon.png` (180 px), `icon-192.png`, `icon-512.png`, `icon.svg`.
    - `<ordner>/manifest.webmanifest` prüfen (Farben, Name).
    - Jede Seite bindet `shared/version.js` und `shared/footer.js` ein (Pflicht; die Vorlage tut es schon).
-4. **Werkzeug-Konfiguration:** `<ordner>/**` in `tsconfig.json` (`include`) und `biome.json` (`files.includes`) aufnehmen, wie `_vorlage/**`; für die Zeilengrenze `tools/pruefe-zeilen.mjs` (`BEREICHE`) prüfen.
+4. **Werkzeug-Konfiguration:** `<ordner>/**` in `tsconfig.json` (`include`) und `biome.json` (`files.includes`) aufnehmen, wie `_vorlage/**`; für die Zeilengrenze `<ordner>/` in `BEREICHE` von `tools/pruefe-zeilen.mjs` aufnehmen.
+   Neue Apps nicht in `.jscpd.json` aufnehmen (sie sind absichtlich Kopien der Vorlage). Allgemeines aus der App gehört nach `shared/`; jscpd prüft nur shared, _vorlage, tools.
 5. **Datenbank:** Migration der Vorlage (`supabase/migrations/*vorlage_*.sql`) wird **nicht** kopiert. Tabellen mit Präfix über den Skill `schema-aenderung` anlegen (Migration + `apply_migration`, danach Advisors).
    - RLS über `private.is_allowed()`, Kommentare an Tabelle und Spalten, Verlauf eingeschaltet.
    - Keine Default-Grants in diesem Projekt: `revoke all on … from anon, authenticated, service_role;` dann `grant select, insert, update, delete on … to authenticated;`.
+   - Tabellen, die `shared/js/tabelle.js` lädt: Pflicht `alter publication supabase_realtime add table public.<tabelle>;` (Muster: `supabase/migrations/20261206113929_vorlage_eintraege.sql`).
+   - Falls Erinnerungen: Muster `supabase/migrations/20261206120355_vorlage_erinnerung.sql`; im Trigger `app = '<ordner>'` und `ziel_url = '/<ordner>/'` (gleiche Kennung wie `main.js` nach dem Kopieren); `revoke execute on function … from public, anon, authenticated, service_role`.
    - Danach Typen neu erzeugen (`shared/types/db.d.ts`).
+   - `npm run check` ist erst nach diesem Schritt (Migration + Typen) wieder grün.
 6. **Typen:** Zeilen-/Einfügetypen immer aus `shared/types/db.d.ts` (`Tables<'x'>`, `TablesInsert<'x'>`), nie handgeschriebene Typedefs (sonst fehlen Spalten wie `app`).
 7. **Tests anpassen:** Inhalt der Vorlage (Felder, Texte, Demo-Daten, e2e-Abläufe) an die App anpassen; Vorlagen-Tests nicht blind stehen lassen. `npm run check`, danach `npm run e2e`.
 8. **Vorschau:** `node tools/vorschau-app.mjs <ordner> <ziel>` (Ziel leer oder mit Marker `.vorschau-app`), mit dem Artifact-Tool veröffentlichen (`file_path` = `<ziel>/index.html`, `root` = `<ziel>`, `files` = ausgegebene Liste). Link in `CLAUDE.md` unter „Vorschau“ eintragen.
