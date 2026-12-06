@@ -9,7 +9,7 @@ Nichts Persönliches ins Repo (Namen, Bezüge, Orte nur in der Datenbank). Im Zw
 
 ## Ablauf
 1. **Brainstorming** (`superpowers:brainstorming`): Zweck, Daten, Felder klären. **Frage: „Braucht die App Erinnerungen per Push?“** Danach Ordner (`a-z`, `0-9`, `-`), Anzeigename, Tabellenpräfix (`todo_`), CSS-Präfix (`td-`) festlegen. Beide Präfixe müssen frei sein; das Werkzeug lehnt `kern_`, `docs_`, `allowed_`, `private_` und die Präfixe vorhandener `*/app.json` ab.
-2. **Kopieren:** `node tools/neue-app.mjs <ordner> "<Name>" <praefix_> <css->` (ohne Erinnerungen: `--ohne-erinnerungen` anhängen; dann entfallen `erinnerungen.js`, `sw.js`, `sw-logik*`, Push-Knöpfe und Push-Tests, und es gibt keine Erinnerungs-Migration)
+2. **Kopieren:** `node tools/neue-app.mjs <ordner> "<Name>" <praefix_> <css->` (ohne Erinnerungen: `--ohne-erinnerungen` anhängen; dann entfallen `erinnerungen.js`, `sw.js`, `sw-logik*`, Push-Knöpfe und Push-Tests, und es gibt keine Erinnerungs-Migration; das Datumsfeld „Erinnerung“ in `formular.js` passend umbenennen, z. B. „Fällig“, oder weglassen)
    - Ersetzt `vl-` (CSS-Klasse, Variable, Element-Id), `vorlage_` (Tabellen-/Funktionsname), `app: "vorlage"` (mitteilen),
      `/_vorlage/` → `/<ordner>/` (`ziel_url`, e2e), Name in `index.html` (title, Apple-Titel, Überschrift), `manifest.webmanifest`
      (`name`/`short_name`; `start_url`/`scope` bleiben relativ), `app.json`, `sw.js`/`sw-logik.test.js`, `demo-daten.js`.

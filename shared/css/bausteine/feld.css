@@ -3,7 +3,7 @@
   width: 100%;
   min-height: var(--tipp);
   padding: 0 var(--abst-3);
-  border: 1px solid var(--linie);
+  border: var(--feld-rand) solid var(--linie);
   border-radius: var(--rad-s);
   background: var(--flaeche);
   color: var(--tinte);
@@ -15,9 +15,12 @@
   display: block;
   min-width: 0;
   height: var(--tipp);
+  /* Ohne natives Aussehen steht der Wert oben; Zeilenhöhe = Innenhöhe (Feld minus beide Rahmen) zentriert ihn. */
+  line-height: calc(var(--tipp) - 2 * var(--feld-rand));
 }
 .b-feld::-webkit-date-and-time-value {
   text-align: start;
+  line-height: inherit;
 }
 .b-feld::placeholder {
   color: var(--leise);
