@@ -2,6 +2,7 @@
    Zeit (Europe/Berlin) und kurz, was neu ist. Der oberste Eintrag ist der aktuelle Stand.
    Die Fußzeile zeigt „Version nr“; ein Tipp darauf klappt die letzten Änderungen auf. */
 window.SITE_VERSIONEN = [
+  { nr: 28, stand: "2026-12-06 13:39", was: "Neue Vorlage-App mit Erinnerungen per Push; gemeinsame Bausteine und Prüfungen für neue Apps" },
   { nr: 27, stand: "2026-11-26 00:10", was: "Inhalte und Geschäfts-Logos kommen aus der Datenbank; Herzen ohne Namen; Info zum Tag als freier Text" },
   { nr: 26, stand: "2026-11-24 21:51", was: "Kochmodus neu: Zutaten und Zubereitung zum Abhaken in großer Schrift; im Rezept Zutaten abhaken (vorrätige kommen nicht auf die Einkaufsliste); Wochenplan ohne offene Tage am Ende" },
   { nr: 25, stand: "2026-11-21 13:26", was: "Wochenplan: kein „Noch offen“-Feld mehr am Ende von „Ohne Tag“; die Überschrift steht nur da, wenn dort Gerichte liegen" },
