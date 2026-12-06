@@ -99,6 +99,31 @@ export type Database = {
         }
         Relationships: []
       }
+      kern_privat_begriffe: {
+        Row: {
+          begriff: string
+          erstellt_am: string
+          geaendert_am: string
+          geaendert_von: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          begriff: string
+          erstellt_am?: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+        }
+        Update: {
+          begriff?: string
+          erstellt_am?: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
       kern_verlauf: {
         Row: {
           alt: NonNullable<Json>
