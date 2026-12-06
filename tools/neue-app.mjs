@@ -1,0 +1,120 @@
+/* Legt eine neue App als Kopie von _vorlage/ an.
+
+     node tools/neue-app.mjs <ordner> "<Name>" <praefix_> <css->
+     node tools/neue-app.mjs probe-app "Probe-App" probe_ pb-
+
+   Ersetzt nur echte Vorkommen: CSS-Präfix `vl-`, Tabellenpräfix `vorlage_`, App-Kennung `"vorlage"`, Ziel-Adresse
+   `/_vorlage/`, Anzeigename (Titel, Manifest, Kommentare). Binärdateien (Icons) bleiben unverändert.
+   Die Migration der Vorlage wird nicht kopiert (Skill `schema-aenderung`). */
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = fileURLToPath(new URL("..", import.meta.url));
+const TEXT = /\.(css|js|html|json|webmanifest|svg)$/;
+
+/**
+ * Prüft die Angaben für eine neue App.
+ * @param {{ordner: string, name: string, praefix: string, css: string}} o
+ */
+function pruefe({ ordner, name, praefix, css }) {
+  if (!/^[a-z][a-z0-9-]*$/.test(ordner)) throw new Error(`Ordner ungültig (a-z, 0-9, -): ${ordner}`);
+  if (!/^[a-z][a-z0-9]*_$/.test(praefix))
+    throw new Error(`Präfix ungültig (klein, auf _ endend, z. B. todo_): ${praefix}`);
+  if (!/^[a-z][a-z0-9]*-$/.test(css)) throw new Error(`CSS-Präfix ungültig (klein, auf - endend, z. B. td-): ${css}`);
+  if (!name.trim() || /["<>&\\]/.test(name)) throw new Error(`Name ungültig: ${name}`);
+  if (css === "vl-" || praefix === "vorlage_") throw new Error("Präfix der Vorlage nicht erlaubt");
+}
+
+/**
+ * Liest `ordner` rekursiv; Text als string, alles andere als Buffer.
+ * @param {string} wurzel
+ * @param {string} ordner
+ * @returns {{pfad: string, inhalt: string|Buffer}[]}
+ */
+function lies(wurzel, ordner = wurzel) {
+  return readdirSync(ordner).flatMap((n) => {
+    const p = join(ordner, n);
+    if (statSync(p).isDirectory()) return lies(wurzel, p);
+    const pfad = relative(wurzel, p);
+    return [{ pfad, inhalt: TEXT.test(n) ? readFileSync(p, "utf8") : readFileSync(p) }];
+  });
+}
+
+/**
+ * Ersetzungen je Art, jeweils explizit.
+ * @param {string} text
+ * @param {{ordner: string, name: string, praefix: string, css: string}} o
+ * @returns {string}
+ */
+function ersetze(text, { ordner, name, praefix, css }) {
+  return text
+    .replace(/(?<![\w-])vl-/g, css) // CSS-Klasse, Variable, Element-Id
+    .replace(/(?<!\w)vorlage_/g, praefix) // Tabellen-/Funktionsname
+    .replace(/\bapp: "vorlage"/g, `app: "${ordner}"`) // App-Kennung in mitteilen
+    .replace(/\/_vorlage\//g, `/${ordner}/`) // Ziel-Adresse, Test-Seite
+    .replace(/"_vorlage\//g, `"${ordner}/`) // Link auf der Startseite
+    .replace(/\/vorlage\//g, `/${ordner}/`) // Scope im Service-Worker-Test
+    .replace(/<title>Vorlage</, `<title>${name}<`)
+    .replace(/content="Vorlage"/g, `content="${name}"`)
+    .replace(/titel">Vorlage</, `titel">${name}<`)
+    .replace(/Service Worker der Vorlage/, `Service Worker von ${name}`)
+    .replace(/Reine Logik der Vorlage-App/, `Reine Logik der App ${name}`)
+    .replace(/^\/\* Vorlage:/, `/* ${name}:`)
+    .replace(/verlinkt die Vorlage/, `verlinkt ${name}`);
+}
+
+/**
+ * Plant die Dateien einer neuen App aus `_vorlage/` (rein, schreibt nichts).
+ * @param {{ordner: string, name: string, praefix: string, css: string, wurzel?: string}} opt `wurzel`: Repo-Wurzel (Standard: dieses Repo)
+ * @returns {{dateien: {pfad: string, inhalt: string|Buffer}[]}}
+ */
+export function planeNeueApp(opt) {
+  const wurzel = opt.wurzel ?? REPO;
+  pruefe(opt);
+  if (existsSync(join(wurzel, opt.ordner))) throw new Error(`Ordner ist schon vorhanden: ${opt.ordner}`);
+  const dateien = lies(join(wurzel, "_vorlage")).map(({ pfad, inhalt }) => {
+    const ziel = pfad === "e2e/vorlage.spec.js" ? `e2e/${opt.ordner}.spec.js` : pfad;
+    if (typeof inhalt !== "string") return { pfad: ziel, inhalt };
+    if (pfad === "app.json") {
+      return { pfad: ziel, inhalt: `${JSON.stringify({ name: opt.name, praefix: opt.praefix, css: opt.css })}\n` };
+    }
+    if (pfad === "manifest.webmanifest") {
+      const m = { ...JSON.parse(inhalt), name: opt.name, short_name: opt.name };
+      return { pfad: ziel, inhalt: `${JSON.stringify(m, null, 2)}\n` };
+    }
+    return { pfad: ziel, inhalt: ersetze(inhalt, opt) };
+  });
+  for (const d of dateien) {
+    if (typeof d.inhalt === "string" && /vorlage/i.test(d.inhalt) && d.pfad !== "icons/icon.svg") {
+      throw new Error(
+        `Unersetztes Vorkommen von „Vorlage“ in ${d.pfad}: Ersetzungsliste in tools/neue-app.mjs ergänzen`,
+      );
+    }
+  }
+  return { dateien };
+}
+
+/**
+ * Schreibt die geplante App nach `<wurzel>/<ordner>`.
+ * @param {{ordner: string, name: string, praefix: string, css: string, wurzel?: string}} opt
+ * @returns {number} Zahl der Dateien
+ */
+export function schreibeNeueApp(opt) {
+  const wurzel = opt.wurzel ?? REPO;
+  const { dateien } = planeNeueApp(opt);
+  for (const d of dateien) {
+    const p = join(wurzel, opt.ordner, d.pfad);
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, d.inhalt);
+  }
+  return dateien.length;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [ordner, name, praefix, css] = process.argv.slice(2);
+  if (!ordner || !name || !praefix || !css) {
+    throw new Error('Aufruf: node tools/neue-app.mjs <ordner> "<Name>" <praefix_> <css->');
+  }
+  console.log(`${schreibeNeueApp({ ordner, name, praefix, css })} Dateien nach ${ordner}/ geschrieben`);
+}

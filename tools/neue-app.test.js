@@ -1,0 +1,88 @@
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { planeNeueApp, schreibeNeueApp } from "./neue-app.mjs";
+
+const OPT = { ordner: "probe-app", name: "Probe-App", praefix: "probe_", css: "pb-" };
+
+/** @param {Partial<typeof OPT>} [o] */
+const plan = (o) => planeNeueApp({ ...OPT, ...o }).dateien;
+/** @param {string} pfad @param {Partial<typeof OPT>} [o] */
+const text = (pfad, o) => {
+  const d = plan(o).find((x) => x.pfad === pfad);
+  if (!d) throw new Error(`fehlt: ${pfad}`);
+  return String(d.inhalt);
+};
+
+describe("planeNeueApp", () => {
+  it("ersetzt das CSS-Präfix in Klassen, Ids und Skripten, nicht in fremden Wörtern", () => {
+    expect(text("app.css")).toContain(".pb-kopf");
+    expect(text("index.html")).toContain('id="pb-neu"');
+    expect(text("main.js")).toContain('getElementById("pb-liste")');
+    expect(text("liste.js")).toContain("pb-erledigt");
+    for (const d of plan()) if (/\.(css|js|html)$/.test(d.pfad)) expect(String(d.inhalt)).not.toMatch(/(?<![\w-])vl-/);
+  });
+  it("ersetzt das Tabellenpräfix", () => {
+    expect(text("main.js")).toContain("probe_eintraege");
+    expect(text("demo-daten.js")).toMatch(/\[.probe_eintraege.\]/);
+    expect(text("eintrag-logik.js")).toMatch(/\[.probe_eintraege.\]/);
+    for (const d of plan()) if (/\.js$/.test(d.pfad)) expect(String(d.inhalt)).not.toContain("vorlage_");
+  });
+  it("schreibt app.json", () => {
+    expect(JSON.parse(text("app.json"))).toEqual({ name: "Probe-App", praefix: "probe_", css: "pb-" });
+  });
+  it("setzt die App-Kennung und die Ziel-Adresse der Mitteilung", () => {
+    expect(text("main.js")).toContain('app: "probe-app"');
+    expect(text("main.js")).toContain('ziel_url: "/probe-app/"');
+  });
+  it("passt Namen in Seite, Manifest und Kommentaren an, start_url und scope bleiben relativ", () => {
+    expect(text("index.html")).toContain("<title>Probe-App</title>");
+    expect(text("index.html")).toContain('content="Probe-App"');
+    expect(text("index.html")).toContain('<h1 class="b-kopf__titel">Probe-App</h1>');
+    const m = JSON.parse(text("manifest.webmanifest"));
+    expect(m).toMatchObject({ name: "Probe-App", short_name: "Probe-App", start_url: "./", scope: "./" });
+    expect(text("sw.js")).toContain("Service Worker von Probe-App");
+    expect(text("sw-logik.test.js")).toContain("probe.example/probe-app/");
+  });
+  it("benennt e2e-Datei um und passt Pfade an", () => {
+    expect(plan().map((d) => d.pfad)).toContain("e2e/probe-app.spec.js");
+    expect(plan().map((d) => d.pfad)).not.toContain("e2e/vorlage.spec.js");
+    const e = text("e2e/probe-app.spec.js");
+    expect(e).toContain('"/probe-app/?demo"');
+    expect(e).toContain('a[href="probe-app/"]');
+    expect(e).toContain("verlinkt Probe-App");
+    expect(e).toContain("#pb-liste");
+  });
+  it("kopiert Icons unverändert als Buffer", () => {
+    const icon = plan().find((d) => d.pfad === "icons/icon-192.png");
+    expect(Buffer.isBuffer(icon?.inhalt)).toBe(true);
+    expect(icon?.inhalt).toEqual(readFileSync(join(import.meta.dirname, "..", "_vorlage/icons/icon-192.png")));
+  });
+  it("lehnt ungültige Angaben ab", () => {
+    expect(() => planeNeueApp({ ...OPT, praefix: "Todo" })).toThrow(/Präfix/);
+    expect(() => planeNeueApp({ ...OPT, praefix: "probe" })).toThrow(/Präfix/);
+    expect(() => planeNeueApp({ ...OPT, css: "PB-" })).toThrow(/CSS/);
+    expect(() => planeNeueApp({ ...OPT, css: "pb" })).toThrow(/CSS/);
+    expect(() => planeNeueApp({ ...OPT, ordner: "../x" })).toThrow(/Ordner/);
+    expect(() => planeNeueApp({ ...OPT, ordner: "Probe" })).toThrow(/Ordner/);
+    expect(() => planeNeueApp({ ...OPT, name: " " })).toThrow(/Name/);
+    expect(() => planeNeueApp({ ...OPT, name: 'A"B' })).toThrow(/Name/);
+  });
+  it("lehnt einen vorhandenen Ordner ab", () => {
+    expect(() => planeNeueApp({ ...OPT, ordner: "shared" })).toThrow(/vorhanden/);
+  });
+});
+
+describe("schreibeNeueApp", () => {
+  it("schreibt alle Dateien einschließlich Unterordnern", () => {
+    const wurzel = mkdtempSync(join(tmpdir(), "neue-app-"));
+    cpSync(join(import.meta.dirname, "..", "_vorlage"), join(wurzel, "_vorlage"), { recursive: true });
+    mkdirSync(join(wurzel, "shared"));
+    const n = schreibeNeueApp({ ...OPT, wurzel });
+    expect(n).toBeGreaterThan(10);
+    expect(existsSync(join(wurzel, "probe-app/e2e/probe-app.spec.js"))).toBe(true);
+    expect(readFileSync(join(wurzel, "probe-app/app.json"), "utf8")).toContain("probe_");
+    expect(() => schreibeNeueApp({ ...OPT, wurzel })).toThrow(/vorhanden/);
+  });
+});
