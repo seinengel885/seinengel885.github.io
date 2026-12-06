@@ -1,12 +1,12 @@
 // Deno-Edge-Function: sendet fällige Mitteilungen per Web Push. Aufruf per Zeitplan mit Header x-cron-token.
 import { createClient } from "@supabase/supabase-js";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { verarbeite } from "./logik.js";
 
 const MAX_PRO_LAUF = 100;
 
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
-webpush.setVapidDetails(
+setVapidDetails(
   "https://seinengel885.github.io",
   Deno.env.get("VAPID_PUBLIC") ?? "",
   Deno.env.get("VAPID_PRIVATE") ?? "",
@@ -33,7 +33,7 @@ const deps = {
     ok(await db.from("kern_push_abos").select("id, endpoint, p256dh, auth_schluessel").eq("benutzer", empfaenger)),
   sende: async (abo, nutzlast) => {
     try {
-      const r = await webpush.sendNotification(
+      const r = await sendNotification(
         { endpoint: abo.endpoint, keys: { p256dh: abo.p256dh, auth: abo.auth_schluessel } },
         nutzlast,
       );
