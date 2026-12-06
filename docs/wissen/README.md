@@ -12,6 +12,7 @@ Erprobte Regeln aus echten Schleifen (Drag & Drop, iPhone-Viewport/Popover, Eing
 | `ios-viewport.md` | etwas am Bildschirmrand klebt: Popover, Bottom-Sheet, Toast, Kopf-/Fußleiste (immer volle Breite abdecken), Tastatur – auch Felder im Seitenfluss und Freiraum am Seitenende |
 | `eingabe-ios.md` | Eingabefelder, Chips, bearbeitbare Texte, Formular-Layout |
 | `artifact-db.md` | die `db`-Capability genutzt wird (Daten speichern, Claude liest/schreibt) bzw. Datenmuster der eigenen App |
+| `push-ios.md` | Web-Push / Mitteilungen auf dem iPhone (Home-Bildschirm-App, Erlaubnis, Service Worker) |
 | `testen.md` | vor jeder Veröffentlichung einer interaktiven Änderung |
 
 ## Pflege

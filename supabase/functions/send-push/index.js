@@ -19,16 +19,8 @@ function ok({ data, error }) {
 }
 
 const deps = {
-  holeFaellige: async () =>
-    ok(
-      await db
-        .from("kern_mitteilungen")
-        .select("id, empfaenger, titel, text, ziel_url")
-        .is("gesendet_um", null)
-        .lte("faellig_um", new Date().toISOString())
-        .order("faellig_um")
-        .limit(MAX_PRO_LAUF),
-    ),
+  // Beansprucht atomar (setzt gesendet_um): überlappende Läufe senden nichts doppelt.
+  holeFaellige: async () => ok(await db.rpc("kern_mitteilungen_beanspruchen", { anzahl: MAX_PRO_LAUF })),
   holeAbos: async (empfaenger) =>
     ok(await db.from("kern_push_abos").select("id, endpoint, p256dh, auth_schluessel").eq("benutzer", empfaenger)),
   sende: async (abo, nutzlast) => {
@@ -36,6 +28,7 @@ const deps = {
       const r = await sendNotification(
         { endpoint: abo.endpoint, keys: { p256dh: abo.p256dh, auth: abo.auth_schluessel } },
         nutzlast,
+        { TTL: 86400, urgency: "high" },
       );
       return { status: r.statusCode };
     } catch (e) {
@@ -43,8 +36,9 @@ const deps = {
       throw e;
     }
   },
+  // gesendet_um steht schon (beansprucht); hier nur das Ergebnis.
   markiere: async (id, fehler) => {
-    ok(await db.from("kern_mitteilungen").update({ gesendet_um: new Date().toISOString(), fehler }).eq("id", id));
+    ok(await db.from("kern_mitteilungen").update({ fehler }).eq("id", id));
   },
   loescheAbo: async (id) => {
     ok(await db.from("kern_push_abos").delete().eq("id", id));
@@ -52,7 +46,8 @@ const deps = {
 };
 
 Deno.serve(async (anfrage) => {
-  const { data: erlaubt } = await db.rpc("kern_push_token_ok", { t: anfrage.headers.get("x-cron-token") ?? "" });
+  const { data: erlaubt, error } = await db.rpc("kern_push_token_ok", { t: anfrage.headers.get("x-cron-token") ?? "" });
+  if (error) console.error("kern_push_token_ok fehlgeschlagen", error.message);
   if (erlaubt !== true) return new Response("nicht erlaubt", { status: 401 });
   const ergebnis = await verarbeite(deps);
   return Response.json(ergebnis);
