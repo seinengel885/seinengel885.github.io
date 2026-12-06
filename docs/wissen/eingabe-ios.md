@@ -41,4 +41,4 @@ input.klein{font-size:16px!important;transform:scale(0.8438);transform-origin:le
 
 ## Datums- und Zeitfelder (Vorlage, 06.12.2026)
 - `type="date"`/`"datetime-local"` auf dem iPhone: mit nativem Aussehen ignoriert WebKit `min-height` (Feld zu niedrig) und richtet die Breite am Inhalt aus (läuft rechts über den Rand), trotz `width:100%`.
-- Lösung im Baustein `.b-feld`: `appearance:none; display:block; min-width:0; height:var(--tipp)` und `::-webkit-date-and-time-value{text-align:start}`. Die Auswahl öffnet weiter nativ.
+- Lösung im Baustein `.b-feld`: `appearance:none; display:block; min-width:0; height:var(--tipp)` und `line-height` = Innenhöhe (sonst steht der Wert oben) und `::-webkit-date-and-time-value{text-align:start;line-height:inherit}`. Die Auswahl öffnet weiter nativ.
