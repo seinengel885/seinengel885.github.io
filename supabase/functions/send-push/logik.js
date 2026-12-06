@@ -22,12 +22,20 @@ async function sendeMitteilung(d, m) {
   if (abos.length === 0) return "kein Abo";
   const nutzlast = JSON.stringify({ titel: m.titel, text: m.text, url: m.ziel_url });
   let gueltig = 0;
+  /** @type {unknown} */
+  let letzterFehler = null;
   for (const abo of abos) {
-    const { status } = await d.sende(abo, nutzlast);
-    if (ABGELAUFEN.includes(status)) await d.loescheAbo(abo.id);
-    else if (status >= 200 && status < 300) gueltig++;
+    try {
+      const { status } = await d.sende(abo, nutzlast);
+      if (ABGELAUFEN.includes(status)) await d.loescheAbo(abo.id);
+      else if (status >= 200 && status < 300) gueltig++;
+    } catch (e) {
+      letzterFehler = e;
+    }
   }
-  return gueltig > 0 ? null : "kein gültiges Abo";
+  if (gueltig > 0) return null;
+  if (letzterFehler) throw letzterFehler;
+  return "kein gültiges Abo";
 }
 
 /**
