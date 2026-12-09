@@ -1,6 +1,6 @@
 /**
  * Hält Größe und Lage des sichtbaren Bereichs (visualViewport) als CSS-Variablen an einem Element,
- * damit fixierte Flächen auf dem iPhone über der Tastatur bleiben (docs/wissen/ios-viewport.md):
+ * damit fixierte Flächen auf dem iPhone über der Tastatur bleiben (App-Wissen in zentrale: projekte/apps/wissen/ios-viewport.md):
  * `--vv-oben` und `--vv-hoehe` (sichtbarer Bereich) sowie `--kb` (Tastaturhöhe, erst ab 60 px, sonst 0).
  * Gerollt wird nicht: Felder im Fluss rollt iOS selbst über die Tastatur.
  * @param {HTMLElement} el
