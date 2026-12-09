@@ -26,7 +26,7 @@
 - Höchstens 300 Zeilen je JS-/CSS-Datei; eine Aufgabe je Modul, Logik getrennt vom DOM. Kein Inline-JS/-CSS in HTML. Jede Seite bindet `shared/version.js` und `shared/footer.js` ein (Pflicht).
 - Farben, Abstände, Radien, Schriftgrößen nur als `var(--…)` aus `shared/css/tokens.css`; gemeinsame Klassen `.b-…`, app-eigene mit App-Präfix. Bausteine verwenden statt nachbauen.
 - Vor neuem Handler/Klasse nach Gleichartigem suchen (jscpd). JSDoc an exportierten Funktionen.
-- **Vor jeder Arbeit an der Oberfläche** `docs/wissen/README.md` lesen und die passenden Dateien laden.
+- **Vor jeder Arbeit an der Oberfläche** `README.md` im App-Wissen lesen und die passenden Dateien laden: `projekte/apps/wissen/` im Repo `zentrale` (lokal `../wissen/`, in der Cloud `~/Claude/projekte/apps/wissen/`).
 
 ## Apps
 - Jedes Projekt ist ein Ordner (z. B. `einkaufsplaner/`, `todo/`), eingebunden mit `shared/js` und `shared/css`; Vorlage `_vorlage/`. Neue App: Skill `neue-app`.
@@ -42,7 +42,7 @@
 - Sicherung: täglich per GitHub Actions im privaten Repo `seinengel885/backups` (`.github/workflows/sicherung.yml`: pg_dump + Fotos, mit Wiederherstellungsprobe); auf Zuruf dort „Run workflow“ (aktiv ab erstem grünen Lauf auf main von backups).
 
 ## Vorschau und Live-Gang
-- Claude arbeitet lokal, testet selbst (Playwright; Testserver siehe `docs/wissen/testen.md`).
+- Claude arbeitet lokal, testet selbst (Playwright; Testserver siehe `testen.md` im App-Wissen).
   Nur in der Home-Bildschirm-App Sichtbares (z. B. Tastatur): Bildschirmfotos aus Playwright.
 - Vorschau: Artifact-Tool, `file_path` = `<ziel>/index.html`, `root` = `<ziel>`, `files` = Dateiliste; immer dieselbe Vorschau je App aktualisieren (neue Sitzung: erst `action: "read"`, dann mit `url` veröffentlichen).
   Einkaufsplaner: Befehl und Link in `einkaufsplaner/CLAUDE.md`; neue Apps: `node tools/vorschau-app.mjs <ordner> <ziel>`.
@@ -54,4 +54,4 @@
 - **Bei jedem Push auf `main`: `shared/version.js` ergänzen**: oben in `SITE_VERSIONEN` einen Eintrag mit der nächsten `nr`, `stand` (Zeit Europe/Berlin) und `was` (kurz, was neu ist). Näheres: `docs/architektur.md`.
 
 ## Verweise
-`docs/wissen/README.md` (Oberflächenwissen), `docs/architektur.md` (Module, Datenfluss, Push, Version, Modellempfehlung), Skills `neue-app`, `schema-aenderung`.
+App-Wissen `projekte/apps/wissen/` im Repo `zentrale` (lokal `../wissen/`, in der Cloud `~/Claude/projekte/apps/wissen/`), `docs/architektur.md` (Module, Datenfluss, Push, Version, Modellempfehlung), Skills `neue-app`, `schema-aenderung`.
