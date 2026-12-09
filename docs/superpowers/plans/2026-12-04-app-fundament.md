@@ -1,6 +1,6 @@
 # App-Fundament – Umsetzungsplan
 
-> **Status: erledigt** (2026-12-06, Version 28–32). Offen nur der erste Lauf der täglichen Sicherung im Repo `backups`.
+> **Status: erledigt** (2026-12-06, Version 28–32).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
