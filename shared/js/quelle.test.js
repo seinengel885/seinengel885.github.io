@@ -1,12 +1,17 @@
 // @vitest-environment happy-dom
 import "fake-indexeddb/auto";
 import { afterEach, expect, test, vi } from "vitest";
+import { oeffneLokal } from "./lokal.js";
 import { oeffneQuelle } from "./quelle.js";
 import { client } from "./supabase.js";
+import { toast } from "./toast.js";
+
+vi.mock("./toast.js", () => ({ toast: vi.fn() }));
 
 afterEach(() => {
   globalThis.DEMO = undefined;
   localStorage.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -85,20 +90,51 @@ test("Supabase: status zählt wartende Änderungen und meldet sie nach einem Sch
   ende();
 });
 
-test("Supabase: abmelden leert den lokalen Speicher", async () => {
+/** Quelle mit einem Eintrag in der Warteschlange (offline angelegt) und prüfbarer Abmeldung. */
+async function mitAbmeldung(/** @type {string} */ praefix, /** @type {boolean} */ wartet) {
   const ohneNetz = () => {
     throw new TypeError("Failed to fetch");
   };
-  const abmelden = vi.fn(async () => ({}));
+  const abmelden = vi.fn(async () => ({ error: null }));
   vi.stubGlobal("supabase", { createClient: () => ({ from: ohneNetz }) });
   window.BACKEND_CONFIG = { url: "x", key: "y", bucket: "b" };
   // client() ist ein Singleton aus dem ersten Test: dessen Objekt bekommt hier die Abmeldung.
   client().auth = { signOut: abmelden };
-  vi.spyOn(location, "reload").mockImplementation(() => {});
-  const q = oeffneQuelle({}, { praefix: "probe_aus" });
-  await q.tabelle("probe_x").anlegen({ titel: "A" });
-  await q.abmelden();
-  expect(abmelden).toHaveBeenCalled();
-  expect(await q.status.wartend()).toBe(0);
+  const neu = vi.fn();
+  vi.spyOn(location, "reload").mockImplementation(neu);
+  const q = oeffneQuelle({}, { praefix });
+  const z = await q.tabelle("probe_x").anlegen({ titel: "A" });
+  if (!wartet) {
+    const lokal = await oeffneLokal(praefix);
+    await lokal.erledigt((await lokal.warteschlange()).map((e) => e.nr));
+  }
+  return { q, abmelden, neu, z };
+}
+
+test("Supabase: Abmelden mit wartenden Änderungen wird verweigert, nichts gelöscht", async () => {
+  const { q, abmelden, z } = await mitAbmeldung("probe_aus1", true);
+  expect(await q.abmelden()).toBe(false);
+  expect(toast).toHaveBeenCalledWith("Erst mit Netz abmelden – Änderungen warten noch");
+  expect(abmelden).not.toHaveBeenCalled();
+  expect(await q.tabelle("probe_x").liste()).toEqual([z]);
+});
+
+test("Supabase: Abmelden offline wird verweigert, Sitzung bleibt", async () => {
+  const { q, abmelden, neu } = await mitAbmeldung("probe_aus2", false);
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  localStorage.setItem("haus-auth", "{}");
+  expect(await q.abmelden()).toBe(false);
+  expect(abmelden).not.toHaveBeenCalled();
+  expect(neu).not.toHaveBeenCalled();
+  expect(localStorage.getItem("haus-auth")).toBe("{}");
+});
+
+test("Supabase: Abmelden online ohne Wartende meldet lokal ab, leert, vergisst den Namen", async () => {
+  const { q, abmelden, neu } = await mitAbmeldung("probe_aus3", false);
+  localStorage.setItem("haus-name", "Probe");
+  expect(await q.abmelden()).toBe(true);
+  expect(abmelden).toHaveBeenCalledWith({ scope: "local" });
+  expect(localStorage.getItem("haus-name")).toBeNull();
   expect(await q.tabelle("probe_x").liste()).toEqual([]);
+  expect(neu).toHaveBeenCalled();
 });
