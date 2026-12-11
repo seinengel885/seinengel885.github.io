@@ -34,7 +34,7 @@
   }
 
   /**
-   * Darf die Antwort gespeichert werden? Nur GET, nur gleiche Herkunft wie der Scope, nie Supabase.
+   * Darf die Antwort gespeichert werden? Nur GET, nur gleiche Herkunft wie der Scope, nie Supabase, nie mit Anmeldedaten.
    * @param {string} url
    * @param {string} scope Scope des Service Workers (absolut)
    * @param {string} [methode]
@@ -45,6 +45,8 @@
     try {
       const ziel = new URL(url);
       if (ziel.hostname.endsWith(".supabase.co")) return false;
+      // Rückkehr aus der Anmeldung trägt Code bzw. Token in der Adresse: nie speichern.
+      if (ziel.searchParams.has("code") || ziel.hash.includes("access_token")) return false;
       return ziel.origin === new URL(scope).origin;
     } catch {
       return false;
@@ -52,15 +54,23 @@
   }
 
   /**
-   * Holt aus dem Netz und legt gute Antworten in den Speicher.
+   * Holt aus dem Netz und legt gute Antworten in den Speicher; Fehler beim Speichern ändern die Antwort nicht.
    * @param {any} speicher
    * @param {any} anfrage Request oder URL
    * @returns {Promise<Response>}
    */
   async function holeUndSpeichere(speicher, anfrage) {
     const antwort = await g.fetch(anfrage);
-    // Umgeleitete Antworten nicht: Navigationen dürfen sie nicht aus dem Speicher bekommen.
-    if (antwort.ok && !antwort.redirected) await speicher.put(anfrage, antwort.clone());
+    // Nur vollständige Antworten (keine Teilantworten, put wirft bei 206); umgeleitete nicht, Navigationen dürfen
+    // sie nicht aus dem Speicher bekommen.
+    const teil = typeof anfrage !== "string" && anfrage.headers?.has("range");
+    if (antwort.status === 200 && !antwort.redirected && !teil) {
+      try {
+        await speicher.put(anfrage, antwort.clone());
+      } catch (fehler) {
+        console.warn("Nicht gespeichert:", fehler); // z. B. Speicherplatz voll: Antwort gilt trotzdem
+      }
+    }
     return antwort;
   }
 
@@ -100,7 +110,7 @@
     if (!Array.isArray(urls)) return;
     const scope = g.registration.scope;
     const speicher = await g.caches.open(eigenerName(nr));
-    const erlaubt = urls.filter((u) => typeof u === "string" && sollSpeichern(u, scope));
+    const erlaubt = urls.filter((u) => typeof u === "string" && sollSpeichern(u, scope)).map((u) => u.split("#")[0]);
     return Promise.allSettled(erlaubt.map((u) => holeUndSpeichere(speicher, u)));
   }
 
@@ -151,6 +161,8 @@
       ereignis.waitUntil(speichereListe(ereignis.data.urls, nr));
     } else if (
       ereignis.type === "fetch" &&
+      // Ausdrücklich frisch angefragt (z. B. Versionsprüfung der Fußzeile): direkt ins Netz.
+      !["no-store", "reload"].includes(ereignis.request.cache) &&
       sollSpeichern(ereignis.request.url, g.registration.scope, ereignis.request.method)
     ) {
       ereignis.respondWith(antworte(ereignis, nr));

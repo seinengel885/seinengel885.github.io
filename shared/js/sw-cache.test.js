@@ -47,6 +47,11 @@ describe("sollSpeichern", () => {
     expect(c.sollSpeichern(`${SCOPE}app.css`, SCOPE, "GET")).toBe(true);
     expect(c.sollSpeichern(`${SCOPE}app.css`, SCOPE, "POST")).toBe(false);
   });
+  it("Adressen mit Anmeldedaten nein", () => {
+    expect(c.sollSpeichern(`${SCOPE}?code=abc`, SCOPE)).toBe(false);
+    expect(c.sollSpeichern(`${SCOPE}#access_token=abc&x=1`, SCOPE)).toBe(false);
+    expect(c.sollSpeichern(`${SCOPE}?demo#oben`, SCOPE)).toBe(true);
+  });
   it("kaputte Adresse nein", () => {
     expect(c.sollSpeichern("http://", SCOPE)).toBe(false);
   });
@@ -78,15 +83,16 @@ function speicherAttrappe() {
  * Fetch-Ereignis-Attrappe; `antwort` liefert das Promise aus respondWith.
  * @param {string} url
  * @param {string} [mode]
+ * @param {string} [cache] `request.cache`
  */
-function abruf(url, mode = "no-cors") {
+function abruf(url, mode = "no-cors", cache = "default") {
   /** @type {Promise<Response> | undefined} */
   let antwort;
   /** @type {Promise<unknown>[]} */
   const warten = [];
   const ereignis = {
     type: "fetch",
-    request: { url, method: "GET", mode },
+    request: { url, method: "GET", mode, cache, headers: new Headers() },
     respondWith: (/** @type {Promise<Response>} */ p) => {
       antwort = p;
     },
@@ -124,6 +130,50 @@ describe("behandle", () => {
     const a = abruf(`${SCOPE}?demo`, "navigate");
     c.behandle(a.ereignis, 1);
     expect(await (await a.antwort())?.text()).toBe("start");
+  });
+
+  it("no-store und reload gehen am Speicher vorbei ins Netz", async () => {
+    const caches = umgebung(async () => new Response("neu"));
+    await (await caches.open("app-probe-1")).put("https://probe.example/shared/version.js", new Response("alt"));
+    for (const art of ["no-store", "reload"]) {
+      const a = abruf("https://probe.example/shared/version.js", "no-cors", art);
+      c.behandle(a.ereignis, 1);
+      expect(a.antwort()).toBeUndefined();
+    }
+  });
+
+  it("Speichern scheitert (z. B. Platz voll): Antwort kommt trotzdem", async () => {
+    const caches = umgebung(async () => new Response("netz"));
+    const speicher = await caches.open("app-probe-1");
+    speicher.put = async () => {
+      throw new Error("voll");
+    };
+    caches.open = async () => speicher;
+    const a = abruf(`${SCOPE}app.css`);
+    c.behandle(a.ereignis, 1);
+    expect(await (await a.antwort())?.text()).toBe("netz");
+  });
+
+  it("speichert nur vollständige Antworten (200), keine Teilantworten", async () => {
+    const caches = umgebung(async () => new Response("teil", { status: 206 }));
+    const a = abruf(`${SCOPE}film.mp4`);
+    c.behandle(a.ereignis, 1);
+    expect((await a.antwort())?.status).toBe(206);
+    expect(await (await caches.open("app-probe-1")).match(`${SCOPE}film.mp4`)).toBeUndefined();
+  });
+
+  it("Liste von der Seite: ohne Fragment gespeichert, Anmeldedaten nie", async () => {
+    const caches = umgebung(async (/** @type {any} */ u) => new Response(String(u)));
+    /** @type {Promise<unknown>[]} */
+    const warten = [];
+    const urls = [`${SCOPE}?demo#oben`, `${SCOPE}?code=abc`];
+    c.behandle(
+      { type: "message", data: { typ: "speichern", urls }, waitUntil: (/** @type {any} */ p) => warten.push(p) },
+      1,
+    );
+    await Promise.all(warten);
+    const speicher = caches.alle.get("app-probe-1");
+    expect([...(speicher?.keys() ?? [])]).toEqual([`${SCOPE}?demo`]);
   });
 
   it("Supabase-Abrufe bleiben unberührt", () => {

@@ -8,7 +8,8 @@
 export async function meldeServiceWorkerAn(swUrl) {
   if (!navigator.serviceWorker) return;
   try {
-    await navigator.serviceWorker.register(swUrl, { scope: "./" });
+    // updateViaCache "none": eine neue version.js (per importScripts) wird ohne HTTP-Zwischenspeicher bemerkt.
+    await navigator.serviceWorker.register(swUrl, { scope: "./", updateViaCache: "none" });
     const registrierung = await navigator.serviceWorker.ready;
     const urls = [location.href, ...performance.getEntriesByType("resource").map((e) => e.name)];
     registrierung.active?.postMessage({ typ: "speichern", urls });
