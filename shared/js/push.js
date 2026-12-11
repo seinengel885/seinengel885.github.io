@@ -31,6 +31,24 @@ export async function pushStatus() {
   return (await registrierung?.pushManager.getSubscription()) ? "aktiv" : "nicht-erlaubt";
 }
 
+/** Höchstwartezeit auf den Service Worker, den die App beim Start anmeldet. */
+const SW_WARTEZEIT_MS = 5000;
+
+/**
+ * Wartet begrenzt auf den angemeldeten Service Worker; scheiterte die Anmeldung, wird `ready` nie erfüllt.
+ * @returns {Promise<ServiceWorkerRegistration>}
+ */
+function bereiterServiceWorker() {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let uhr;
+  const zeitAus = new Promise((_, nein) => {
+    uhr = setTimeout(() => nein(new Error("Service Worker nicht bereit")), SW_WARTEZEIT_MS);
+  });
+  return /** @type {Promise<ServiceWorkerRegistration>} */ (
+    Promise.race([navigator.serviceWorker.ready, zeitAus]).finally(() => clearTimeout(uhr))
+  );
+}
+
 /**
  * Fragt die Erlaubnis und speichert das Push-Abo. Nutzt die Anmeldung des Service Workers, die die App beim Start
  * vornimmt (`meldeServiceWorkerAn` in `sw-anmelden.js`).
@@ -44,7 +62,7 @@ export async function pushAktivieren({ speichern }) {
   if (Notification.permission === "denied") return "abgelehnt";
   const erlaubnis = await Notification.requestPermission();
   if (erlaubnis !== "granted") return "abgelehnt";
-  const sw = await navigator.serviceWorker.ready;
+  const sw = await bereiterServiceWorker();
   const abo = await sw.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: urlB64ZuBytes(/** @type {any} */ (globalThis).BACKEND_CONFIG.vapid),

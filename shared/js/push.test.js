@@ -169,3 +169,24 @@ test("Erlaubnis wird vor dem ersten await angefragt (Nutzergeste)", () => {
   pushAktivieren({ speichern: vi.fn() });
   expect(frage).toHaveBeenCalled();
 });
+
+test("Service Worker wird nicht bereit (Anmeldung gescheitert): Fehler nach kurzer Wartezeit", async () => {
+  vi.useFakeTimers();
+  try {
+    umgebung("granted");
+    vi.stubGlobal("BACKEND_CONFIG", { vapid: "AQID" });
+    const subscribe = vi.fn();
+    vi.stubGlobal("navigator", {
+      userAgent: "Probe-Gerät",
+      serviceWorker: { ready: new Promise(() => {}), pushManager: { subscribe } },
+    });
+    const speichern = vi.fn();
+    const ergebnis = expect(pushAktivieren({ speichern })).rejects.toThrow("Service Worker");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await ergebnis;
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(speichern).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
