@@ -12,11 +12,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "typescript": "7.0.2",
-    "vitest": "5.1.2",
+    "@playwright/test": "1.63.0",
+    "fake-indexeddb": "^6.2.9",
     "happy-dom": "21.0.4",
     "jscpd": "^4",
-    "@playwright/test": "1.63.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
     "web-push": "4.0.0"
   }
 }
