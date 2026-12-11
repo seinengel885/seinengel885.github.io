@@ -1,3 +1,6 @@
+/** Schlüssel, unter dem supabase-js die Sitzung in localStorage ablegt. */
+export const SITZUNG_SCHLUESSEL = "haus-auth";
+
 /** @type {any} */
 let instanz = null;
 
@@ -14,7 +17,7 @@ export function client() {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        storageKey: "haus-auth",
+        storageKey: SITZUNG_SCHLUESSEL,
       },
     });
   }

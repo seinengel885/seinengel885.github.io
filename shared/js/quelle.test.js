@@ -2,6 +2,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, expect, test, vi } from "vitest";
 import { oeffneQuelle } from "./quelle.js";
+import { client } from "./supabase.js";
 
 afterEach(() => {
   globalThis.DEMO = undefined;
@@ -49,4 +50,55 @@ test("Supabase: tabelle schreibt zuerst lokal, auch ohne Netz", async () => {
   const z = await q.tabelle("probe_x", { regeln: { sicher: { erledigt: false } } }).anlegen({ titel: "A" });
   expect(z).toMatchObject({ titel: "A", id: expect.any(String) });
   expect(await q.tabelle("probe_x").liste()).toEqual([z]);
+});
+
+test("Demo: status meldet Netz und keine wartenden Änderungen", async () => {
+  globalThis.DEMO = true;
+  const q = oeffneQuelle({});
+  expect(await q.status.wartend()).toBe(0);
+  /** @type {any[]} */
+  const gesehen = [];
+  const ende = q.status.abo((s) => gesehen.push(s));
+  await new Promise((r) => setTimeout(r));
+  expect(gesehen[0]).toEqual({ online: navigator.onLine, wartend: 0 });
+  window.dispatchEvent(new Event("offline"));
+  await new Promise((r) => setTimeout(r));
+  ende();
+  expect(gesehen.length).toBeGreaterThan(1);
+});
+
+test("Supabase: status zählt wartende Änderungen und meldet sie nach einem Schreibzugriff", async () => {
+  const ohneNetz = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  vi.stubGlobal("supabase", {
+    createClient: () => ({ from: ohneNetz, channel: () => ({ on: () => ({ subscribe: () => ({}) }) }) }),
+  });
+  window.BACKEND_CONFIG = { url: "x", key: "y", bucket: "b" };
+  const q = oeffneQuelle({}, { praefix: "probe_status" });
+  /** @type {number[]} */
+  const zahlen = [];
+  const ende = q.status.abo((s) => zahlen.push(s.wartend));
+  await q.tabelle("probe_x").anlegen({ titel: "A" });
+  await vi.waitFor(() => expect(zahlen).toContain(1));
+  expect(await q.status.wartend()).toBe(1);
+  ende();
+});
+
+test("Supabase: abmelden leert den lokalen Speicher", async () => {
+  const ohneNetz = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const abmelden = vi.fn(async () => ({}));
+  vi.stubGlobal("supabase", { createClient: () => ({ from: ohneNetz }) });
+  window.BACKEND_CONFIG = { url: "x", key: "y", bucket: "b" };
+  // client() ist ein Singleton aus dem ersten Test: dessen Objekt bekommt hier die Abmeldung.
+  client().auth = { signOut: abmelden };
+  vi.spyOn(location, "reload").mockImplementation(() => {});
+  const q = oeffneQuelle({}, { praefix: "probe_aus" });
+  await q.tabelle("probe_x").anlegen({ titel: "A" });
+  await q.abmelden();
+  expect(abmelden).toHaveBeenCalled();
+  expect(await q.status.wartend()).toBe(0);
+  expect(await q.tabelle("probe_x").liste()).toEqual([]);
 });

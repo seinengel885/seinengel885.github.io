@@ -149,6 +149,12 @@ export async function wartend(lokal) {
   return (await lokal.warteschlange()).length;
 }
 
+/** Ereignis auf `globalThis`: Die Warteschlange hat sich geändert (Schreibzugriff oder Abgleich). */
+export const WARTESCHLANGE_GEAENDERT = "haus-warteschlange";
+
+/** Meldet allen Lauschern (z. B. der Offline-Anzeige), dass sich die Warteschlange geändert hat. */
+export const meldeWarteschlange = () => globalThis.dispatchEvent(new Event(WARTESCHLANGE_GEAENDERT));
+
 /**
  * Ruft `cb` sofort, wenn das Netz zurückkommt und wenn die Seite sichtbar wird.
  * @param {() => void} cb

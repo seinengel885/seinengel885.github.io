@@ -1,3 +1,4 @@
+import { zeigeOffline } from "../shared/js/offline-anzeige.js";
 import { oeffneQuelle } from "../shared/js/quelle.js";
 import { toast } from "../shared/js/toast.js";
 import { DEMO_EINTRAEGE } from "./demo-daten.js";
@@ -49,3 +50,4 @@ richteErinnerungenEin(quelle);
 await quelle.anmelden();
 document.getElementById("vl-inhalt")?.removeAttribute("hidden");
 eintraege.abo(zeige);
+zeigeOffline(/** @type {HTMLElement} */ (document.getElementById("vl-offline")), quelle.status);

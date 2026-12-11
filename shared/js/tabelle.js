@@ -1,5 +1,5 @@
 import { client } from "./supabase.js";
-import { abgleichen, istNetzfehler, sortiere, ueberlagern } from "./sync.js";
+import { abgleichen, istNetzfehler, meldeWarteschlange, sortiere, ueberlagern } from "./sync.js";
 import { toast } from "./toast.js";
 
 /**
@@ -46,6 +46,7 @@ export function uebertragen(lokal) {
     do {
       s.nochmal = false;
       const { uebertragen: n, verworfen } = await abgleichen(client(), lokal, s.regeln);
+      meldeWarteschlange();
       if (verworfen) toast("Änderung konnte nicht gespeichert werden");
       if (n + verworfen) for (const name of s.regeln.keys()) for (const abo of abosVon(name)) abo.laden();
     } while (s.nochmal);
@@ -102,6 +103,7 @@ export function tabelle(name, opt) {
     if (auftrag.art === "loeschen") await l.entferneZeile(name, auftrag.id);
     else if (zeile) await l.setzeZeile(name, zeile);
     await l.einreihen(name, auftrag);
+    meldeWarteschlange();
     for (const abo of abosVon(name)) abo.lokalZeigen();
     void uebertragen(l);
   }
