@@ -10,7 +10,8 @@ it("meldet an und schickt dem aktiven Service Worker die schon geladenen Dateien
   vi.stubGlobal("location", { href: "https://probe.example/probe/?demo" });
   vi.stubGlobal("performance", { getEntriesByType: () => [{ name: "https://probe.example/shared/js/a.js" }] });
   await meldeServiceWorkerAn("sw.js");
-  expect(register).toHaveBeenCalledWith("sw.js", { scope: "./" });
+  // updateViaCache "none": neue version.js (per importScripts) wird ohne HTTP-Zwischenspeicher bemerkt.
+  expect(register).toHaveBeenCalledWith("sw.js", { scope: "./", updateViaCache: "none" });
   expect(postMessage).toHaveBeenCalledWith({
     typ: "speichern",
     urls: ["https://probe.example/probe/?demo", "https://probe.example/shared/js/a.js"],
