@@ -32,18 +32,18 @@ export async function pushStatus() {
 }
 
 /**
- * Fragt die Erlaubnis, meldet den Service Worker an und speichert das Push-Abo.
+ * Fragt die Erlaubnis und speichert das Push-Abo. Nutzt die Anmeldung des Service Workers, die die App beim Start
+ * vornimmt (`meldeServiceWorkerAn` in `sw-anmelden.js`).
  * Muss direkt im Klick-Handler aufgerufen werden (iOS verlangt eine Nutzergeste), vor dem ersten `await` wird die Erlaubnis angefragt.
- * @param {{ swUrl: string, scope: string, speichern: (abo: PushAbo) => Promise<void> }} opt
+ * @param {{ speichern: (abo: PushAbo) => Promise<void> }} opt
  * @returns {Promise<'aktiv'|'abgelehnt'|'nicht-unterstuetzt'>}
  */
-export async function pushAktivieren({ swUrl, scope, speichern }) {
+export async function pushAktivieren({ speichern }) {
   // Ohne await vor der Erlaubnisfrage (iOS verlangt die Nutzergeste), daher nur synchrone Prüfungen.
   if (!pushUnterstuetzt()) return "nicht-unterstuetzt";
   if (Notification.permission === "denied") return "abgelehnt";
   const erlaubnis = await Notification.requestPermission();
   if (erlaubnis !== "granted") return "abgelehnt";
-  await navigator.serviceWorker.register(swUrl, { scope });
   const sw = await navigator.serviceWorker.ready;
   const abo = await sw.pushManager.subscribe({
     userVisibleOnly: true,

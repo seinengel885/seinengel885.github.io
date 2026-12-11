@@ -31,7 +31,7 @@ test("ohne PushManager: nicht unterstützt, keine Erlaubnisfrage", async () => {
   vi.stubGlobal("Notification", { permission: "default", requestPermission: frage });
   expect(await pushStatus()).toBe("nicht-unterstuetzt");
   const speichern = vi.fn();
-  expect(await pushAktivieren({ swUrl: "sw.js", scope: "./", speichern })).toBe("nicht-unterstuetzt");
+  expect(await pushAktivieren({ speichern })).toBe("nicht-unterstuetzt");
   expect(frage).not.toHaveBeenCalled();
   expect(speichern).not.toHaveBeenCalled();
 });
@@ -82,11 +82,11 @@ test("Aktivieren bei erteilter Erlaubnis ohne Abo abonniert trotzdem", async () 
       }),
     },
   });
-  expect(await pushAktivieren({ swUrl: "sw.js", scope: "./", speichern })).toBe("aktiv");
+  expect(await pushAktivieren({ speichern })).toBe("aktiv");
   expect(speichern).toHaveBeenCalled();
 });
 
-test("Aktivieren: fragt, meldet SW an, speichert das Abo", async () => {
+test("Aktivieren: fragt, nutzt die bestehende Anmeldung, speichert das Abo", async () => {
   const frage = umgebung("granted");
   const abo = {
     toJSON: () => ({ endpoint: "https://example.invalid/e", keys: { p256dh: "P", auth: "A" } }),
@@ -99,9 +99,9 @@ test("Aktivieren: fragt, meldet SW an, speichert das Abo", async () => {
   });
   vi.stubGlobal("BACKEND_CONFIG", { vapid: "AQID" });
   const speichern = vi.fn(async () => {});
-  expect(await pushAktivieren({ swUrl: "sw.js", scope: "./", speichern })).toBe("aktiv");
+  expect(await pushAktivieren({ speichern })).toBe("aktiv");
   expect(frage).toHaveBeenCalled();
-  expect(register).toHaveBeenCalledWith("sw.js", { scope: "./" });
+  expect(register).not.toHaveBeenCalled();
   expect(speichern).toHaveBeenCalledWith({
     endpoint: "https://example.invalid/e",
     p256dh: "P",
@@ -113,7 +113,7 @@ test("Aktivieren: fragt, meldet SW an, speichert das Abo", async () => {
 test("Erlaubnis verweigert: abgelehnt, kein Abo", async () => {
   umgebung("default", "denied");
   const speichern = vi.fn();
-  expect(await pushAktivieren({ swUrl: "sw.js", scope: "./", speichern })).toBe("abgelehnt");
+  expect(await pushAktivieren({ speichern })).toBe("abgelehnt");
   expect(speichern).not.toHaveBeenCalled();
 });
 
@@ -139,7 +139,7 @@ test("subscribe wirft: Fehler geht weiter, nichts gespeichert", async () => {
     },
     speichern,
   });
-  await expect(pushAktivieren({ swUrl: "sw.js", scope: "./", speichern })).rejects.toThrow("Abo nicht möglich");
+  await expect(pushAktivieren({ speichern })).rejects.toThrow("Abo nicht möglich");
   expect(speichern).not.toHaveBeenCalled();
 });
 
@@ -151,7 +151,7 @@ test("speichern wirft: Fehler geht weiter", async () => {
     subscribe: async () => ({ toJSON: () => ({ endpoint: "https://e.invalid/", keys: {} }) }),
     speichern,
   });
-  await expect(pushAktivieren({ swUrl: "sw.js", scope: "./", speichern })).rejects.toThrow("Speichern fehlgeschlagen");
+  await expect(pushAktivieren({ speichern })).rejects.toThrow("Speichern fehlgeschlagen");
 });
 
 test("Erlaubnis beim Aktivieren abgelehnt: kein Service Worker, kein Abo", async () => {
@@ -159,13 +159,13 @@ test("Erlaubnis beim Aktivieren abgelehnt: kein Service Worker, kein Abo", async
   const register = vi.fn();
   vi.stubGlobal("navigator", { userAgent: "Probe-Gerät", serviceWorker: { register } });
   const speichern = vi.fn();
-  expect(await pushAktivieren({ swUrl: "sw.js", scope: "./", speichern })).toBe("abgelehnt");
+  expect(await pushAktivieren({ speichern })).toBe("abgelehnt");
   expect(register).not.toHaveBeenCalled();
   expect(speichern).not.toHaveBeenCalled();
 });
 
 test("Erlaubnis wird vor dem ersten await angefragt (Nutzergeste)", () => {
   const frage = umgebung("default", "denied");
-  pushAktivieren({ swUrl: "sw.js", scope: "./", speichern: vi.fn() });
+  pushAktivieren({ speichern: vi.fn() });
   expect(frage).toHaveBeenCalled();
 });

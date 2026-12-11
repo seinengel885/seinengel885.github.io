@@ -6,7 +6,8 @@
 
    Ersetzt nur echte Vorkommen: CSS-Präfix `vl-`, Tabellenpräfix `vorlage_`, App-Kennung `"vorlage"`, Ziel-Adresse
    `/_vorlage/`, Anzeigename (Titel, Manifest, Kommentare). Binärdateien (Icons) bleiben unverändert.
-   Mit `--ohne-erinnerungen` fallen alle Push-Teile weg (Modul, Service Worker, Knöpfe, Tests).
+   Mit `--ohne-erinnerungen` fallen alle Push-Teile weg (Modul, Push-Teil des Service Workers, Knöpfe, Tests);
+   der Service Worker für den Start ohne Netz bleibt.
    Die Migration der Vorlage wird nicht kopiert (Skill `schema-aenderung`). */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -88,7 +89,7 @@ function ersetze(text, { ordner, name, praefix, css }) {
     .replace(/verlinkt die Vorlage/, () => `verlinkt ${name}`);
 }
 
-const PUSH_DATEIEN = /^(erinnerungen\.js|sw\.js|sw-logik(\.test)?\.js|e2e\/erinnerungen\.spec\.js)$/;
+const PUSH_DATEIEN = /^(erinnerungen\.js|sw-logik(\.test)?\.js|e2e\/erinnerungen\.spec\.js)$/;
 const MARKER_BLOCK =
   /^[ \t]*(?:<!-- |\/\* )erinnerungen:anfang(?: -->| \*\/)\n[\s\S]*?^[ \t]*(?:<!-- |\/\* )erinnerungen:ende(?: -->| \*\/)\n/gm;
 const ERINNERUNGS_ZEILE = /^.*erinnerungen\.js".*\n|^.*richteErinnerungenEin\(.*\n\n?/gm;
@@ -107,7 +108,7 @@ function ohneErinnerungen(dateien) {
         : d,
     );
   for (const d of rest) {
-    if (typeof d.inhalt === "string" && /push|sw\.js|mitteilen|erinnerungen:/i.test(d.inhalt)) {
+    if (typeof d.inhalt === "string" && /push|sw-logik|mitteilen|erinnerungen:/i.test(d.inhalt)) {
       throw new Error(`Erinnerungen: Push-Bezug in ${d.pfad} übrig geblieben, Marker in der Vorlage ergänzen`);
     }
   }

@@ -1,12 +1,17 @@
-/* Service Worker der Vorlage: zeigt Push-Mitteilungen und öffnet beim Tippen die Ziel-Adresse. */
+/* Service Worker der Vorlage: hält die App-Dateien für den Start ohne Netz bereit (Logik in shared/js/sw-cache.js).
+   Neue Version: shared/version.js ändert sich, der Browser lädt den Worker neu, ein neuer Speicher entsteht. */
 /** @type {any} */
 const sw = self;
+sw.importScripts("../shared/version.js", "../shared/js/sw-cache.js");
+const nr = sw.SITE_VERSIONEN[0].nr;
+for (const typ of ["install", "activate", "fetch", "message"]) {
+  sw.addEventListener(typ, (/** @type {any} */ e) => sw.swCache.behandle(e, nr));
+}
+
+/* erinnerungen:anfang */
+// Push: zeigt Mitteilungen und öffnet beim Tippen die Ziel-Adresse.
 sw.importScripts("sw-logik.js");
 const { zielUrl, waehleFenster, leseNutzlast } = sw.swLogik;
-
-// Neue Version sofort übernehmen.
-sw.addEventListener("install", () => sw.skipWaiting());
-sw.addEventListener("activate", (/** @type {any} */ e) => e.waitUntil(sw.clients.claim()));
 
 sw.addEventListener("push", (/** @type {any} */ ereignis) => {
   const daten = leseNutzlast(ereignis.data);
@@ -36,3 +41,4 @@ sw.addEventListener("notificationclick", (/** @type {any} */ ereignis) => {
     }),
   );
 });
+/* erinnerungen:ende */

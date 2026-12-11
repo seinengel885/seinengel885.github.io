@@ -1,7 +1,8 @@
 /* Bei JEDEM Push auf main, der live gehen soll: oben einen neuen Eintrag mit der nächsten Nummer einfügen,
    Zeit (Europe/Berlin) und kurz, was neu ist. Der oberste Eintrag ist der aktuelle Stand.
-   Die Fußzeile zeigt „Version nr“; ein Tipp darauf klappt die letzten Änderungen auf. */
-window.SITE_VERSIONEN = [
+   Die Fußzeile zeigt „Version nr“; ein Tipp darauf klappt die letzten Änderungen auf.
+   globalThis statt window: Die Service Worker laden die Datei per importScripts (Speichername je Version). */
+globalThis.SITE_VERSIONEN = [
   { nr: 32, stand: "2026-12-06 21:59", was: "Datums- und Zeitfelder: Wert senkrecht mittig" },
   { nr: 31, stand: "2026-12-06 21:43", was: "Neue Apps wahlweise ohne Erinnerungen; Vorlage: Erinnerungs-Knöpfe in eigenem Modul" },
   { nr: 30, stand: "2026-12-06 21:37", was: "Datums- und Zeitfelder passen auf dem iPhone ins Feld; Anleitungen für neue Apps und Datenbankänderungen; tägliche Sicherung im privaten Repo" },
@@ -35,4 +36,4 @@ window.SITE_VERSIONEN = [
   { nr: 2, stand: "2026-11-01 16:34", was: "Einkaufsplaner mit Icon, Startseite nach Login" },
   { nr: 1, stand: "2026-11-01 16:33", was: "App-Icons, Startseite nach Login" }
 ];
-window.SITE_VERSION = window.SITE_VERSIONEN[0];
+globalThis.SITE_VERSION = globalThis.SITE_VERSIONEN[0];

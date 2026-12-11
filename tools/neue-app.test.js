@@ -111,10 +111,16 @@ describe("planeNeueApp ohne Erinnerungen", () => {
   const ohne = () => plan({ erinnerungen: false });
   it("lässt Push-Dateien weg", () => {
     const pfade = ohne().map((d) => d.pfad);
-    for (const f of ["erinnerungen.js", "sw.js", "sw-logik.js", "sw-logik.test.js", "e2e/erinnerungen.spec.js"]) {
+    for (const f of ["erinnerungen.js", "sw-logik.js", "sw-logik.test.js", "e2e/erinnerungen.spec.js"]) {
       expect(pfade).not.toContain(f);
     }
     expect(pfade).toContain("main.js");
+  });
+  it("behält den Service Worker für den Start ohne Netz, ohne Push-Teil", () => {
+    const sw = String(ohne().find((d) => d.pfad === "sw.js")?.inhalt);
+    expect(sw).toContain("sw-cache.js");
+    expect(sw).not.toMatch(/sw-logik|showNotification/);
+    expect(String(ohne().find((d) => d.pfad === "main.js")?.inhalt)).toContain('meldeServiceWorkerAn("sw.js")');
   });
   it("entfernt Import, Aufruf und Marker-Blöcke", () => {
     const main = String(ohne().find((d) => d.pfad === "main.js")?.inhalt);
@@ -125,8 +131,8 @@ describe("planeNeueApp ohne Erinnerungen", () => {
     expect(html).not.toContain("-push");
     expect(html).toContain('id="pb-liste"');
   });
-  it("enthält kein push, sw.js oder mitteilen mehr", () => {
-    for (const d of ohne()) if (typeof d.inhalt === "string") expect(d.inhalt).not.toMatch(/push|sw\.js|mitteilen/i);
+  it("enthält kein push, sw-logik oder mitteilen mehr", () => {
+    for (const d of ohne()) if (typeof d.inhalt === "string") expect(d.inhalt).not.toMatch(/push|sw-logik|mitteilen/i);
   });
   it("behält Marker und Push-Teile mit Erinnerungen (Standard)", () => {
     const pfade = plan().map((d) => d.pfad);
@@ -138,7 +144,7 @@ describe("planeNeueApp ohne Erinnerungen", () => {
   it("meldet übrig gebliebene Push-Bezüge als Fehler (synthetische Wurzel)", () => {
     const wurzel = mkdtempSync(join(tmpdir(), "neue-app-"));
     mkdirSync(join(wurzel, "_vorlage"));
-    writeFileSync(join(wurzel, "_vorlage/main.js"), "navigator.serviceWorker.register('sw.js');\n");
+    writeFileSync(join(wurzel, "_vorlage/main.js"), "pushAktivieren();\n");
     expect(() => planeNeueApp({ ...OPT, wurzel, erinnerungen: false })).toThrow(/Erinnerungen/);
   });
 });

@@ -26,7 +26,8 @@ UI (`main.js`, DOM-Module) → `quelle.js` → `tabelle.js` → Supabase (echt) 
 ## Push-Weg
 App trägt fällige Mitteilung in `kern_mitteilungen` ein → Zeitplan (`pg_cron`, jede Minute) ruft Edge Function `send-push` → Web Push (VAPID) → Apple-Push-Dienst → iPhone (PWA auf dem Home-Bildschirm).
 - Abos je Gerät in `kern_push_abos`; abgelaufene werden gelöscht.
-- `push.js` meldet den Service Worker an und fragt die Erlaubnis erst nach einem Tipp; jede App hat einen eigenen Service Worker im App-Ordner.
+- Jede App hat einen eigenen Service Worker im App-Ordner; `main.js` meldet ihn beim Start an (`sw-anmelden.js`). Er hält die App-Dateien offline bereit (`sw-cache.js`: aus dem Speicher, im Hintergrund erneuern; Speicher `app-<nr>` je Version aus `version.js`; nie Supabase).
+- `push.js` nutzt diese Anmeldung und fragt die Erlaubnis erst nach einem Tipp.
 - Empfänger einer Vorlage-Erinnerung ist, wer den Eintrag zuletzt bearbeitet hat. Wechselt ein Gerät zwischen Personen, scheitert das Speichern des Abos (Upsert) an RLS – gewollt: fremde Abos werden nicht übernommen.
 - `send-push` beansprucht fällige Mitteilungen atomar (`kern_mitteilungen_beanspruchen`, setzt `gesendet_um`) und trägt danach nur noch `fehler` ein; ein Fehlschlag wird nicht erneut versucht. Ein abgebrochener Lauf lässt beanspruchte Mitteilungen mit `gesendet_um`, aber ohne `fehler` zurück; sie werden nicht erneut gesendet.
 - Der private Schlüssel liegt nur als Secret der Edge Function, der öffentliche in `shared/config.js`.

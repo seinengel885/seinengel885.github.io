@@ -1,0 +1,139 @@
+/* Offline-Speicher der App-Dateien im Service Worker (klassisches Skript, per importScripts geladen; Tests laden es als Modul).
+   Strategie: aus dem Speicher antworten, parallel aus dem Netz erneuern. Ein Speicher je Version (`app-<nr>`). */
+(() => {
+  /** @type {any} */
+  const g = globalThis;
+
+  /**
+   * Name des Speichers für eine Version.
+   * @param {number} nr `SITE_VERSIONEN[0].nr`
+   * @returns {string}
+   */
+  function speicherName(nr) {
+    return `app-${nr}`;
+  }
+
+  /**
+   * Darf die Antwort gespeichert werden? Nur GET, nur gleiche Herkunft wie der Scope, nie Supabase.
+   * @param {string} url
+   * @param {string} scope Scope des Service Workers (absolut)
+   * @param {string} [methode]
+   * @returns {boolean}
+   */
+  function sollSpeichern(url, scope, methode = "GET") {
+    if (methode !== "GET") return false;
+    try {
+      const ziel = new URL(url);
+      if (ziel.hostname.endsWith(".supabase.co")) return false;
+      return ziel.origin === new URL(scope).origin;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Holt aus dem Netz und legt gute Antworten in den Speicher.
+   * @param {any} speicher
+   * @param {any} anfrage Request oder URL
+   * @returns {Promise<Response>}
+   */
+  async function holeUndSpeichere(speicher, anfrage) {
+    const antwort = await g.fetch(anfrage);
+    // Umgeleitete Antworten nicht: Navigationen dürfen sie nicht aus dem Speicher bekommen.
+    if (antwort.ok && !antwort.redirected) await speicher.put(anfrage, antwort.clone());
+    return antwort;
+  }
+
+  /**
+   * Antwort für einen Abruf: Treffer sofort (Netz erneuert im Hintergrund), sonst Netz; Navigation offline → index.html.
+   * @param {any} ereignis FetchEvent
+   * @param {number} nr
+   * @returns {Promise<Response>}
+   */
+  async function antworte(ereignis, nr) {
+    const anfrage = ereignis.request;
+    const speicher = await g.caches.open(speicherName(nr));
+    const treffer = await speicher.match(anfrage);
+    const netz = holeUndSpeichere(speicher, anfrage);
+    if (treffer) {
+      ereignis.waitUntil(netz.catch(() => {}));
+      return treffer;
+    }
+    try {
+      return await netz;
+    } catch (fehler) {
+      const start =
+        anfrage.mode === "navigate" && (await speicher.match(new URL("index.html", g.registration.scope).href));
+      if (start) return start;
+      throw fehler;
+    }
+  }
+
+  /**
+   * Legt eine Liste von Adressen in den Speicher (z. B. alles, was die Seite vor der Übernahme schon geladen hat).
+   * Fehler einzelner Adressen bleiben folgenlos.
+   * @param {unknown} urls
+   * @param {number} nr
+   * @returns {Promise<unknown>}
+   */
+  async function speichereListe(urls, nr) {
+    if (!Array.isArray(urls)) return;
+    const scope = g.registration.scope;
+    const speicher = await g.caches.open(speicherName(nr));
+    const erlaubt = urls.filter((u) => typeof u === "string" && sollSpeichern(u, scope));
+    return Promise.allSettled(erlaubt.map((u) => holeUndSpeichere(speicher, u)));
+  }
+
+  /**
+   * Namen der Speicher älterer Versionen.
+   * @param {number} nr
+   * @returns {Promise<string[]>}
+   */
+  async function alteSpeicher(nr) {
+    const namen = /** @type {string[]} */ (await g.caches.keys());
+    return namen.filter((n) => n.startsWith("app-") && n !== speicherName(nr));
+  }
+
+  /**
+   * Füllt den Speicher einer neuen Version: index.html und alles, was ältere Versionen hatten, frisch aus dem Netz.
+   * Sonst fehlten nach einem Update die Dateien, die die Seite noch aus dem alten Speicher bekam.
+   * @param {number} nr
+   */
+  async function fuelle(nr) {
+    const urls = [new URL("index.html", g.registration.scope).href];
+    for (const name of await alteSpeicher(nr)) {
+      const alt = await g.caches.open(name);
+      urls.push(...(await alt.keys()).map((/** @type {{ url: string }} */ r) => r.url));
+    }
+    return speichereListe([...new Set(urls)], nr);
+  }
+
+  /** @param {number} nr */
+  async function loescheAlte(nr) {
+    await Promise.all((await alteSpeicher(nr)).map((n) => g.caches.delete(n)));
+  }
+
+  /**
+   * Behandelt die Ereignisse des Service Workers: install, activate, fetch, message (`{ typ: "speichern", urls }`).
+   * @param {any} ereignis
+   * @param {number} nr `SITE_VERSIONEN[0].nr`
+   * @returns {void}
+   */
+  function behandle(ereignis, nr) {
+    if (ereignis.type === "install") {
+      g.skipWaiting?.();
+      ereignis.waitUntil(fuelle(nr));
+    } else if (ereignis.type === "activate") {
+      ereignis.waitUntil(loescheAlte(nr).then(() => g.clients.claim()));
+    } else if (ereignis.type === "message" && ereignis.data?.typ === "speichern") {
+      ereignis.waitUntil(speichereListe(ereignis.data.urls, nr));
+    } else if (
+      ereignis.type === "fetch" &&
+      sollSpeichern(ereignis.request.url, g.registration.scope, ereignis.request.method)
+    ) {
+      ereignis.respondWith(antworte(ereignis, nr));
+    }
+  }
+
+  g.swCache = { speicherName, sollSpeichern, behandle };
+})();
