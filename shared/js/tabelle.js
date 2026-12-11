@@ -1,4 +1,6 @@
 import { client } from "./supabase.js";
+import { abgleichen, istNetzfehler, sortiere, ueberlagern } from "./sync.js";
+import { toast } from "./toast.js";
 
 /**
  * @typedef {{ id: string, erstellt_am: string, [feld: string]: any }} Zeile
@@ -9,50 +11,133 @@ import { client } from "./supabase.js";
  *   aendern(id: string, w: object): Promise<Zeile>,
  *   loeschen(id: string): Promise<void>
  * }} Tabelle
+ * @typedef {import("./lokal.js").Lokal} Lokal
+ * @typedef {import("./abgleich.js").Regeln} Regeln
+ * @typedef {import("./abgleich.js").Auftrag} Auftrag
  */
 
-// Laufende Abos je Tabellenname: Eigene Schreibzugriffe laden sie neu, auch wenn Echtzeit fehlt oder hängt.
-/** @type {Map<string, Set<() => unknown>>} */
+// Laufende Abos je Tabellenname: Schreibzugriffe zeigen sofort den lokalen Stand, der Abgleich lädt danach neu.
+/** @type {Map<string, Set<{ laden: () => unknown, lokalZeigen: () => unknown }>>} */
 const laufendeAbos = new Map();
+const abosVon = (/** @type {string} */ name) => laufendeAbos.get(name) ?? [];
 
-/** @param {string} name */
-const neuLaden = (name) => {
-  for (const laden of laufendeAbos.get(name) ?? []) laden();
+/** Je lokalem Speicher: Regeln aller Tabellen und der laufende Abgleich. */
+/** @type {WeakMap<Lokal, { regeln: Map<string, Regeln>, lauf: Promise<void> | null, nochmal: boolean }>} */
+const abgleiche = new WeakMap();
+const stand = (/** @type {Lokal} */ l) => {
+  const s = abgleiche.get(l) ?? { regeln: new Map(), lauf: null, nochmal: false };
+  abgleiche.set(l, s);
+  return s;
 };
 
 /**
- * Tabelle `public.<name>` in Supabase. Nach anlegen/aendern/loeschen laden alle laufenden Abos dieser Tabelle neu.
+ * Überträgt die Warteschlange im Hintergrund (nie zwei Läufe zugleich; ein Aufruf währenddessen löst einen weiteren aus).
+ * Danach laden die Abos aller Tabellen dieses Speichers neu; verworfene Änderungen melden einen Hinweis.
+ * @param {Lokal} lokal
+ * @returns {Promise<void>}
+ */
+export function uebertragen(lokal) {
+  const s = stand(lokal);
+  if (s.lauf) {
+    s.nochmal = true;
+    return s.lauf;
+  }
+  s.lauf = (async () => {
+    do {
+      s.nochmal = false;
+      const { uebertragen: n, verworfen } = await abgleichen(client(), lokal, s.regeln);
+      if (verworfen) toast("Änderung konnte nicht gespeichert werden");
+      if (n + verworfen) for (const name of s.regeln.keys()) for (const abo of abosVon(name)) abo.laden();
+    } while (s.nochmal);
+  })()
+    .catch((fehler) => console.error("Abgleich fehlgeschlagen:", fehler))
+    .finally(() => {
+      s.lauf = null;
+    });
+  return s.lauf;
+}
+
+/**
+ * Tabelle `public.<name>` in Supabase, lokal zuerst: Schreibzugriffe landen sofort im lokalen Speicher
+ * und in der Warteschlange, die Übertragung läuft im Hintergrund.
  * @param {string} name
- * @param {{ sortierung?: string }} [opt]
+ * @param {{ sortierung?: string, regeln?: Regeln, lokal: Lokal | Promise<Lokal> }} opt
  * @returns {Tabelle}
  */
-export function tabelle(name, opt = {}) {
+export function tabelle(name, opt) {
   const sortierung = opt.sortierung ?? "erstellt_am";
   const sb = client();
-  const von = () => sb.from(name);
+  const lok = Promise.resolve(opt.lokal).then((l) => {
+    stand(l).regeln.set(name, opt.regeln ?? {});
+    return l;
+  });
+  const jetzt = () => new Date().toISOString();
 
   /** @returns {Promise<Zeile[]>} */
-  async function liste() {
-    const { data, error } = await von().select("*").order(sortierung);
+  const lokalSortiert = async () => sortiere(/** @type {any[]} */ (await (await lok).zeilen(name)), sortierung);
+
+  /**
+   * Serverstand mit offenen Aufträgen darüber; wird lokal gemerkt, solange `gueltig()`.
+   * @param {() => boolean} [gueltig]
+   * @returns {Promise<Zeile[] | null>} `null`, wenn inzwischen überholt
+   */
+  async function vomServer(gueltig = () => true) {
+    const l = await lok;
+    const { data, error } = await sb.from(name).select("*").order(sortierung);
     if (error) throw error;
-    return data ?? [];
+    const offen = await l.warteschlange(name);
+    const zeilen = offen.length ? sortiere(ueberlagern(data ?? [], offen), sortierung) : (data ?? []);
+    if (!gueltig()) return null;
+    await l.setzeZeilen(name, zeilen);
+    return zeilen;
   }
 
+  /**
+   * Schreibt lokal, reiht den Auftrag ein, zeigt den neuen Stand und stößt die Übertragung an.
+   * @param {Auftrag} auftrag
+   * @param {any} [zeile] neuer lokaler Stand (nicht bei loeschen)
+   */
+  async function merken(auftrag, zeile) {
+    const l = await lok;
+    if (auftrag.art === "loeschen") await l.entferneZeile(name, auftrag.id);
+    else if (zeile) await l.setzeZeile(name, zeile);
+    await l.einreihen(name, auftrag);
+    for (const abo of abosVon(name)) abo.lokalZeigen();
+    void uebertragen(l);
+  }
+
+  /** @returns {Promise<any>} lokale Zeile vor der Änderung (Basis), `null` wenn unbekannt */
+  const vorher = async (/** @type {string} */ id) => (await (await lok).zeilen(name)).find((z) => z.id === id) ?? null;
+
   return {
-    liste,
+    async liste() {
+      try {
+        return /** @type {Zeile[]} */ (await vomServer());
+      } catch (fehler) {
+        if (istNetzfehler(fehler)) return lokalSortiert();
+        throw fehler;
+      }
+    },
     abo(cb) {
       let aktiv = true;
       let kaputt = false;
       let lauf = 0;
-      // Nur das Ergebnis des jüngsten Ladens wird geliefert (überlappende Aufrufe erfüllen sich nicht in Reihenfolge).
+      // Nur das jüngste Ergebnis (lokal oder Server) wird geliefert; überlappende Ladevorgänge enden in beliebiger Reihenfolge.
+      const lokalZeigen = () => {
+        const nr = ++lauf;
+        return lokalSortiert().then((z) => {
+          if (aktiv && nr === lauf) cb(z);
+        }, console.error);
+      };
       const laden = () => {
         const nr = ++lauf;
-        return liste().then(
+        return vomServer(() => nr === lauf).then(
           (z) => {
-            if (aktiv && nr === lauf) cb(z);
+            if (aktiv && z) cb(z);
           },
           (fehler) => {
-            if (aktiv) console.error(`Tabelle „${name}“ konnte nicht geladen werden:`, fehler);
+            if (aktiv && !istNetzfehler(fehler))
+              console.error(`Tabelle „${name}“ konnte nicht geladen werden:`, fehler);
           },
         );
       };
@@ -71,8 +156,9 @@ export function tabelle(name, opt = {}) {
           });
       };
       let kanal = verbinden();
+      const eintrag = { laden, lokalZeigen };
       if (!laufendeAbos.has(name)) laufendeAbos.set(name, new Set());
-      laufendeAbos.get(name)?.add(laden);
+      laufendeAbos.get(name)?.add(eintrag);
       const sichtbar = () => {
         if (document.visibilityState !== "visible") return;
         if (kaputt) {
@@ -82,30 +168,31 @@ export function tabelle(name, opt = {}) {
         laden();
       };
       document.addEventListener("visibilitychange", sichtbar);
-      laden();
+      lokalZeigen().then(() => {
+        if (aktiv) laden();
+      });
       return () => {
         aktiv = false;
-        laufendeAbos.get(name)?.delete(laden);
+        laufendeAbos.get(name)?.delete(eintrag);
         document.removeEventListener("visibilitychange", sichtbar);
         sb.removeChannel(kanal);
       };
     },
     async anlegen(w) {
-      const { data, error } = await von().insert(w).select().single();
-      if (error) throw error;
-      neuLaden(name);
-      return data;
+      const zeit = jetzt();
+      /** @type {Zeile} */
+      const zeile = { id: crypto.randomUUID(), erstellt_am: zeit, ...w };
+      await merken({ art: "anlegen", id: zeile.id, werte: zeile, basis: null, zeit }, zeile);
+      return zeile;
     },
     async aendern(id, w) {
-      const { data, error } = await von().update(w).eq("id", id).select().single();
-      if (error) throw error;
-      neuLaden(name);
-      return data;
+      const basis = await vorher(id);
+      const zeile = { ...basis, ...w, id };
+      await merken({ art: "aendern", id, werte: w, basis, zeit: jetzt() }, basis && zeile);
+      return zeile;
     },
     async loeschen(id) {
-      const { error } = await von().delete().eq("id", id);
-      if (error) throw error;
-      neuLaden(name);
+      await merken({ art: "loeschen", id, basis: await vorher(id), zeit: jetzt() });
     },
   };
 }

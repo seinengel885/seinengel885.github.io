@@ -5,8 +5,8 @@ import { richteErinnerungenEin } from "./erinnerungen.js";
 import { bearbeite } from "./formular.js";
 import { zeigeListe } from "./liste.js";
 
-const quelle = oeffneQuelle({ vorlage_eintraege: DEMO_EINTRAEGE });
-const eintraege = quelle.tabelle("vorlage_eintraege");
+const quelle = oeffneQuelle({ vorlage_eintraege: DEMO_EINTRAEGE }, { praefix: "vorlage_" });
+const eintraege = quelle.tabelle("vorlage_eintraege", { regeln: { sicher: { erledigt: false } } });
 const ziel = /** @type {HTMLElement} */ (document.getElementById("vl-liste"));
 
 /** @typedef {import("./eintrag-logik.js").Eintrag} Eintrag */
