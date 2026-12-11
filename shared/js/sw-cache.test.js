@@ -11,10 +11,23 @@ const SCOPE = "https://probe.example/probe/";
 
 describe("speicherName", () => {
   it("enthält die Versionsnummer", () => {
-    expect(c.speicherName(33)).toBe("app-33");
+    expect(c.speicherName(33, "_vorlage")).toBe("app-_vorlage-33");
   });
   it("neuer Speichername bei neuer Version", () => {
-    expect(c.speicherName(34)).not.toBe(c.speicherName(33));
+    expect(c.speicherName(34, "probe")).not.toBe(c.speicherName(33, "probe"));
+  });
+  it("je App ein eigener Speicher", () => {
+    expect(c.speicherName(33, "probe")).not.toBe(c.speicherName(33, "andere"));
+  });
+});
+
+describe("appOrdner", () => {
+  it("letzter Ordner des Scopes", () => {
+    expect(c.appOrdner(SCOPE)).toBe("probe");
+    expect(c.appOrdner("https://probe.example/a/b/")).toBe("b");
+  });
+  it("Scope an der Wurzel", () => {
+    expect(c.appOrdner("https://probe.example/")).toBe("start");
   });
 });
 
@@ -95,19 +108,19 @@ describe("behandle", () => {
 
   it("antwortet aus dem Speicher und erneuert im Hintergrund", async () => {
     const caches = umgebung(async () => new Response("neu"));
-    await (await caches.open("app-1")).put(`${SCOPE}app.css`, new Response("alt"));
+    await (await caches.open("app-probe-1")).put(`${SCOPE}app.css`, new Response("alt"));
     const a = abruf(`${SCOPE}app.css`);
     c.behandle(a.ereignis, 1);
     expect(await (await a.antwort())?.text()).toBe("alt");
     await Promise.all(a.warten);
-    expect(await (await (await caches.open("app-1")).match(`${SCOPE}app.css`))?.text()).toBe("neu");
+    expect(await (await (await caches.open("app-probe-1")).match(`${SCOPE}app.css`))?.text()).toBe("neu");
   });
 
   it("Navigation offline ohne Treffer: gespeicherte index.html", async () => {
     const caches = umgebung(async () => {
       throw new TypeError("offline");
     });
-    await (await caches.open("app-1")).put(`${SCOPE}index.html`, new Response("start"));
+    await (await caches.open("app-probe-1")).put(`${SCOPE}index.html`, new Response("start"));
     const a = abruf(`${SCOPE}?demo`, "navigate");
     c.behandle(a.ereignis, 1);
     expect(await (await a.antwort())?.text()).toBe("start");
@@ -124,24 +137,26 @@ describe("behandle", () => {
     const caches = umgebung(
       async (/** @type {any} */ u) => new Response(`frisch ${typeof u === "string" ? u : u.url}`),
     );
-    await (await caches.open("app-1")).put(`${SCOPE}app.css`, new Response("alt"));
+    await (await caches.open("app-probe-1")).put(`${SCOPE}app.css`, new Response("alt"));
+    await (await caches.open("app-andere-1")).put("https://probe.example/andere/x.js", new Response("x"));
     /** @type {Promise<unknown>[]} */
     const warten = [];
     c.behandle({ type: "install", waitUntil: (/** @type {Promise<unknown>} */ p) => warten.push(p) }, 2);
     await Promise.all(warten);
-    const neu = await caches.open("app-2");
+    const neu = await caches.open("app-probe-2");
     expect(await (await neu.match(`${SCOPE}app.css`))?.text()).toBe(`frisch ${SCOPE}app.css`);
     expect(await neu.match(`${SCOPE}index.html`)).toBeDefined();
+    expect(await neu.match("https://probe.example/andere/x.js")).toBeUndefined();
   });
 
-  it("activate löscht alte app-Speicher, andere bleiben", async () => {
+  it("activate löscht nur alte Speicher dieser App; andere Apps und Fremdes bleiben", async () => {
     const caches = umgebung(async () => new Response(""));
-    for (const n of ["app-1", "app-2", "fremd"]) await caches.open(n);
+    for (const n of ["app-probe-1", "app-probe-2", "app-andere-1", "app-probe-x-1", "fremd"]) await caches.open(n);
     /** @type {Promise<unknown>[]} */
     const warten = [];
     /** @type {any} */ (globalThis).clients = { claim: async () => {} };
     c.behandle({ type: "activate", waitUntil: (/** @type {Promise<unknown>} */ p) => warten.push(p) }, 2);
     await Promise.all(warten);
-    expect([...caches.alle.keys()].sort()).toEqual(["app-2", "fremd"]);
+    expect([...caches.alle.keys()].sort()).toEqual(["app-andere-1", "app-probe-2", "app-probe-x-1", "fremd"]);
   });
 });

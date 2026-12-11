@@ -1,16 +1,36 @@
 /* Offline-Speicher der App-Dateien im Service Worker (klassisches Skript, per importScripts geladen; Tests laden es als Modul).
-   Strategie: aus dem Speicher antworten, parallel aus dem Netz erneuern. Ein Speicher je Version (`app-<nr>`). */
+   Strategie: aus dem Speicher antworten, parallel aus dem Netz erneuern. Ein Speicher je App und Version (`app-<ordner>-<nr>`):
+   CacheStorage gilt für die ganze Seite, ein gemeinsamer Name ließe eine App die Dateien der anderen löschen. */
 (() => {
   /** @type {any} */
   const g = globalThis;
 
   /**
-   * Name des Speichers für eine Version.
+   * Name des Speichers einer App für eine Version.
    * @param {number} nr `SITE_VERSIONEN[0].nr`
+   * @param {string} ordner App-Ordner, siehe `appOrdner`
    * @returns {string}
    */
-  function speicherName(nr) {
-    return `app-${nr}`;
+  function speicherName(nr, ordner) {
+    return `app-${ordner}-${nr}`;
+  }
+
+  /**
+   * App-Ordner aus dem Scope des Service Workers (letzter Pfadteil); Scope an der Wurzel → `start`.
+   * @param {string} scope absolut
+   * @returns {string}
+   */
+  function appOrdner(scope) {
+    return new URL(scope).pathname.split("/").filter(Boolean).at(-1) ?? "start";
+  }
+
+  /**
+   * Speichername dieser App.
+   * @param {number} nr
+   * @returns {string}
+   */
+  function eigenerName(nr) {
+    return speicherName(nr, appOrdner(g.registration.scope));
   }
 
   /**
@@ -52,7 +72,7 @@
    */
   async function antworte(ereignis, nr) {
     const anfrage = ereignis.request;
-    const speicher = await g.caches.open(speicherName(nr));
+    const speicher = await g.caches.open(eigenerName(nr));
     const treffer = await speicher.match(anfrage);
     const netz = holeUndSpeichere(speicher, anfrage);
     if (treffer) {
@@ -79,19 +99,21 @@
   async function speichereListe(urls, nr) {
     if (!Array.isArray(urls)) return;
     const scope = g.registration.scope;
-    const speicher = await g.caches.open(speicherName(nr));
+    const speicher = await g.caches.open(eigenerName(nr));
     const erlaubt = urls.filter((u) => typeof u === "string" && sollSpeichern(u, scope));
     return Promise.allSettled(erlaubt.map((u) => holeUndSpeichere(speicher, u)));
   }
 
   /**
-   * Namen der Speicher älterer Versionen.
+   * Namen der Speicher älterer Versionen dieser App.
    * @param {number} nr
    * @returns {Promise<string[]>}
    */
   async function alteSpeicher(nr) {
     const namen = /** @type {string[]} */ (await g.caches.keys());
-    return namen.filter((n) => n.startsWith("app-") && n !== speicherName(nr));
+    const praefix = `app-${appOrdner(g.registration.scope)}-`;
+    // Nur genau `<praefix><zahl>`: der Speicher von App `a-b` beginnt auch mit `app-a-`.
+    return namen.filter((n) => n.startsWith(praefix) && /^\d+$/.test(n.slice(praefix.length)) && n !== eigenerName(nr));
   }
 
   /**
@@ -135,5 +157,5 @@
     }
   }
 
-  g.swCache = { speicherName, sollSpeichern, behandle };
+  g.swCache = { speicherName, appOrdner, sollSpeichern, behandle };
 })();
