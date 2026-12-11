@@ -1,5 +1,6 @@
 import { zeigeOffline } from "../shared/js/offline-anzeige.js";
 import { oeffneQuelle } from "../shared/js/quelle.js";
+import { meldeServiceWorkerAn } from "../shared/js/sw-anmelden.js";
 import { toast } from "../shared/js/toast.js";
 import { DEMO_EINTRAEGE } from "./demo-daten.js";
 import { richteErinnerungenEin } from "./erinnerungen.js";
@@ -46,6 +47,9 @@ document
   );
 
 richteErinnerungenEin(quelle);
+
+// Immer, auch in der Demo: App-Dateien für den Start ohne Netz.
+meldeServiceWorkerAn("sw.js");
 
 await quelle.anmelden();
 document.getElementById("vl-inhalt")?.removeAttribute("hidden");

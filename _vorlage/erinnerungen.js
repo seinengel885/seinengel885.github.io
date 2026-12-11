@@ -14,7 +14,7 @@ const TEXTE = {
  */
 export function richteErinnerungenEin(quelle) {
   const pushKnopf = /** @type {HTMLButtonElement} */ (document.getElementById("vl-push"));
-  // Demo: nichts Echtes (kein Service Worker, keine Erlaubnisfrage).
+  // Demo: nichts Echtes (kein Push-Abo, keine Erlaubnisfrage).
   const pushZeigen = async () => {
     pushKnopf.textContent = TEXTE[quelle.demo ? "nicht-erlaubt" : await pushStatus()];
   };
@@ -23,7 +23,7 @@ export function richteErinnerungenEin(quelle) {
     // Erlaubnis nur im Klick (iOS-Pflicht); in der Demo nur Hinweis.
     if (quelle.demo) return toast("Demo: keine echten Mitteilungen.");
     try {
-      const stand = await pushAktivieren({ swUrl: "sw.js", scope: "./", speichern: quelle.aboSpeichern });
+      const stand = await pushAktivieren({ speichern: quelle.aboSpeichern });
       toast(
         stand === "aktiv"
           ? "Erinnerungen sind aktiv."
