@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { anmelden } from "./anmeldung.js";
+import { abmelden, anmelden } from "./anmeldung.js";
 
 /** @type {any} */
 const sb = {};
@@ -99,4 +99,23 @@ test("offline ohne gespeicherte Sitzung: Maske", async () => {
   anmelden();
   await warte();
   expect(document.querySelector("#anmeldung")).not.toBeNull();
+});
+
+test("abmelden: scheitert das Aufräumen, ist man trotzdem abgemeldet (Neuladen)", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const neu = vi.fn();
+  vi.spyOn(location, "reload").mockImplementation(neu);
+  sb.auth.signOut = vi.fn(async () => ({ error: null }));
+  await abmelden(async () => {
+    throw new Error("kaputt");
+  });
+  expect(sb.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+  expect(neu).toHaveBeenCalledTimes(1);
+});
+
+test("abmelden: Fehler der Abmeldung wird geworfen, nichts aufgeräumt", async () => {
+  const aufraeumen = vi.fn();
+  sb.auth.signOut = async () => ({ error: new Error("nein") });
+  await expect(abmelden(aufraeumen)).rejects.toThrow("nein");
+  expect(aufraeumen).not.toHaveBeenCalled();
 });

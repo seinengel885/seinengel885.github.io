@@ -218,10 +218,21 @@ export async function anmelden() {
 }
 
 /**
- * Meldet ab und lädt die Seite neu.
+ * Meldet auf diesem Gerät ab (`scope: "local"`, geht ohne Netz), räumt auf und lädt die Seite neu.
+ * Schlägt die Abmeldung fehl, bleibt alles unverändert und der Fehler wird geworfen.
+ * Der Aufräum-Schritt läuft erst danach; scheitert er, ist man trotzdem abgemeldet.
+ * @param {() => Promise<unknown>} [aufraeumen] z. B. lokalen Speicher leeren
  * @returns {Promise<void>}
  */
-export async function abmelden() {
-  await client().auth.signOut();
-  location.reload();
+export async function abmelden(aufraeumen) {
+  const { error } = await client().auth.signOut({ scope: "local" });
+  if (error) throw error;
+  try {
+    localStorage.removeItem("haus-name");
+    await aufraeumen?.();
+  } catch (fehler) {
+    console.error("Aufräumen beim Abmelden fehlgeschlagen:", fehler);
+  } finally {
+    location.reload();
+  }
 }

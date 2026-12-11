@@ -4,6 +4,7 @@ import { oeffneLokal } from "./lokal.js";
 import { client } from "./supabase.js";
 import { beiNetz, WARTESCHLANGE_GEAENDERT, wartend } from "./sync.js";
 import { tabelle, uebertragen } from "./tabelle.js";
+import { toast } from "./toast.js";
 
 /** @typedef {import("./tabelle.js").Tabelle} Tabelle */
 /** @typedef {import("./tabelle.js").Zeile} Zeile */
@@ -51,7 +52,7 @@ function statusVon(zaehle) {
  *   demo: boolean,
  *   anmelden: () => Promise<{ id: string, email: string, name: string }>,
  *   tabelle: (name: string, opt?: { regeln?: Regeln, sortierung?: string }) => Tabelle,
- *   abmelden: () => Promise<void>,
+ *   abmelden: () => Promise<boolean>,
  *   status: Status,
  *   mitteilen: (m: Mitteilung) => Promise<void>,
  *   aboSpeichern: (abo: import("./push.js").PushAbo) => Promise<void>
@@ -65,7 +66,7 @@ export function oeffneQuelle(demoDaten, opt = {}) {
     return {
       demo,
       anmelden: async () => DEMO_PERSON,
-      abmelden: async () => {},
+      abmelden: async () => true,
       status: statusVon(async () => 0),
       tabelle(name) {
         const vorhanden = tabellen.get(name);
@@ -90,10 +91,14 @@ export function oeffneQuelle(demoDaten, opt = {}) {
       abgleichLaeuft = true;
       return person;
     },
-    // Abmelden leert auch den lokalen Speicher: Zeilen und offene Änderungen gehören zur abgemeldeten Person.
+    // Nur mit Netz und ohne wartende Änderungen: Abmelden leert den lokalen Speicher, sonst gingen sie verloren.
     async abmelden() {
-      await (await lokal).leeren();
-      await abmelden();
+      if (navigator.onLine === false || (await wartend(await lokal)) > 0) {
+        toast("Erst mit Netz abmelden – Änderungen warten noch");
+        return false;
+      }
+      await abmelden(async () => (await lokal).leeren());
+      return true;
     },
     status: statusVon(async () => wartend(await lokal)),
     tabelle: (name, o = {}) => tabelle(name, { ...o, lokal }),
