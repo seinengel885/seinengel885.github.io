@@ -12,7 +12,7 @@
 ## Ablauf nach Größe
 | Größe | Vorgehen |
 |---|---|
-| Neue App, großes Feature, Architektur | `superpowers:brainstorming` → `writing-plans` → `subagent-driven-development` (TDD je Aufgabe, Review je Meilenstein) → `verification-before-completion` |
+| Neue App, großes Feature, Architektur | `superpowers:brainstorming` → `writing-plans` → Umsetzung selbst (`executing-plans`, TDD je Aufgabe) → `verification-before-completion`. Eigene Prüfung (Prüfer-Helfer) nur für riskante Aufgaben: Datenverlust, Datenumzug, Rechte/Sicherheit, Live-Gang. Am Ende eine Gesamtprüfung. Helfer sparsam, günstigstes passendes Modell. |
 | Normale Änderung | kurzer Plan im Gespräch, Test zuerst, `check` grün, am Ende Review (`/code-review` oder Prüfer) |
 | Kleinkram | direkt ändern, `check` grün |
 | Fehler | immer `superpowers:systematic-debugging` |
