@@ -213,7 +213,7 @@ test("anlegen dann loeschen offline", async () => {
   await ruhe();
   antwort = normal;
   fake.rufe = [];
-  expect(await abgleichen(sb, lokal, new Map())).toEqual({ uebertragen: 0, verworfen: 0 });
+  expect(await abgleichen(sb, lokal, new Map([[name, {}]]))).toEqual({ uebertragen: 0, verworfen: 0 });
   expect(fake.rufe).toEqual([]);
   expect(await lokal.zeilen(name)).toEqual([]);
   expect(await wartend(lokal)).toBe(0);

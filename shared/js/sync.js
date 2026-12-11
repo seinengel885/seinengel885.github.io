@@ -104,6 +104,7 @@ async function schritt(sb, name, a, regeln) {
 
 /**
  * Überträgt die Warteschlange: je Zeile verdichtet, in Reihenfolge der ersten Änderung.
+ * Aufträge von Tabellen ohne Eintrag in `tabellen` bleiben liegen.
  * Netzfehler brechen ab (Rest bleibt); andere Fehler verwerfen den Auftrag.
  * @param {any} sb Supabase-Client
  * @param {Lokal} lokal
@@ -120,10 +121,13 @@ export async function abgleichen(sb, lokal, tabellen) {
   }
   for (const teil of gruppen.values()) {
     const name = teil[0]?.tabelle ?? "";
+    const regeln = tabellen.get(name);
+    // Tabelle in dieser Sitzung noch nicht geöffnet: ohne ihre Regeln nicht zusammenführen, Aufträge bleiben.
+    if (!regeln) continue;
     const [auftrag] = verdichten(teil);
     if (auftrag) {
       try {
-        if (!(await schritt(sb, name, auftrag, tabellen.get(name) ?? {}))) continue;
+        if (!(await schritt(sb, name, auftrag, regeln))) continue;
         ergebnis.uebertragen++;
       } catch (fehler) {
         if (istNetzfehler(fehler)) return ergebnis;

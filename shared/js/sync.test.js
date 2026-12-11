@@ -2,7 +2,7 @@
 import "fake-indexeddb/auto";
 import { expect, test, vi } from "vitest";
 import { oeffneLokal } from "./lokal.js";
-import { beiNetz, istNetzfehler, sortiere, ueberlagern, wartend } from "./sync.js";
+import { abgleichen, beiNetz, istNetzfehler, sortiere, ueberlagern, wartend } from "./sync.js";
 
 const zeit = "2026-01-01T10:00:00Z";
 
@@ -55,4 +55,13 @@ test("istNetzfehler unterscheidet Netz von endgültiger Ablehnung", () => {
   expect(istNetzfehler({ code: "", message: "TypeError: Failed to fetch" })).toBe(true);
   expect(istNetzfehler({ code: "PGRST301", message: "JWT expired" })).toBe(true);
   expect(istNetzfehler({ code: "42501", message: "verboten" })).toBe(false);
+});
+
+test("abgleichen lässt Aufträge unbekannter Tabellen (noch ohne Regeln) liegen", async () => {
+  const lokal = await oeffneLokal("sync-ohne-regeln");
+  await lokal.einreihen("fremd", { art: "aendern", id: "1", werte: { erledigt: true }, zeit });
+  const sb = { from: vi.fn() };
+  expect(await abgleichen(sb, lokal, new Map())).toEqual({ uebertragen: 0, verworfen: 0 });
+  expect(sb.from).not.toHaveBeenCalled();
+  expect(await wartend(lokal)).toBe(1);
 });
