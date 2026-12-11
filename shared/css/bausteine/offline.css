@@ -1,0 +1,14 @@
+/* Offline-Anzeige: Wolke und Zahl der wartenden Änderungen; per [hidden] unsichtbar, wenn online und nichts wartet. */
+.b-offline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--abst-1);
+  color: var(--leise);
+  font-size: var(--gr-s);
+}
+.b-offline[hidden] {
+  display: none;
+}
+.b-offline--aus {
+  color: var(--fehler);
+}

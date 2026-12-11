@@ -27,6 +27,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
+  localStorage.clear();
 });
 
 const warte = () => new Promise((r) => setTimeout(r));
@@ -60,4 +61,42 @@ test("SIGNED_OUT lädt die Seite neu", async () => {
   await anmelden();
   for (const cb of hoerer) cb("SIGNED_OUT", null);
   expect(neu).toHaveBeenCalledTimes(1);
+});
+
+const SITZUNG = {
+  access_token: "a",
+  refresh_token: "r",
+  expires_at: 1,
+  user: { id: "1", email: "probe@example.invalid" },
+};
+
+test("offline ohne frisches token: gespeicherte Person gilt als angemeldet, keine Maske", async () => {
+  localStorage.setItem("haus-auth", JSON.stringify(SITZUNG));
+  const netz = Object.assign(new Error("Failed to fetch"), { name: "AuthRetryableFetchError" });
+  sb.auth.getSession = async () => ({ data: { session: null }, error: netz });
+  sb.from = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const person = await anmelden();
+  expect(person).toMatchObject({ id: "1", email: "probe@example.invalid", name: "probe" });
+  expect(document.querySelector("#anmeldung")).toBeNull();
+});
+
+test("Fehler ohne Netzbezug: auch mit gespeicherter Sitzung erscheint die Maske", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  localStorage.setItem("haus-auth", JSON.stringify(SITZUNG));
+  sb.auth.getSession = async () => ({ data: { session: null }, error: new Error("abgelehnt") });
+  anmelden();
+  await warte();
+  expect(document.querySelector("#anmeldung")).not.toBeNull();
+});
+
+test("offline ohne gespeicherte Sitzung: Maske", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  localStorage.removeItem("haus-auth");
+  const netz = Object.assign(new Error("Failed to fetch"), { name: "AuthRetryableFetchError" });
+  sb.auth.getSession = async () => ({ data: { session: null }, error: netz });
+  anmelden();
+  await warte();
+  expect(document.querySelector("#anmeldung")).not.toBeNull();
 });

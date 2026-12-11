@@ -1,8 +1,8 @@
-import { anmelden } from "./anmeldung.js";
+import { abmelden, anmelden } from "./anmeldung.js";
 import { demoTabelle } from "./demo-tabelle.js";
 import { oeffneLokal } from "./lokal.js";
 import { client } from "./supabase.js";
-import { beiNetz } from "./sync.js";
+import { beiNetz, WARTESCHLANGE_GEAENDERT, wartend } from "./sync.js";
 import { tabelle, uebertragen } from "./tabelle.js";
 
 /** @typedef {import("./tabelle.js").Tabelle} Tabelle */
@@ -10,7 +10,35 @@ import { tabelle, uebertragen } from "./tabelle.js";
 /** @typedef {import("./abgleich.js").Regeln} Regeln */
 /** @typedef {import('../types/db.js').TablesInsert<'kern_mitteilungen'>} Mitteilung */
 
+/** @typedef {{ online: boolean, wartend: number }} Netzstand */
+/** @typedef {{ wartend: () => Promise<number>, abo: (cb: (s: Netzstand) => void) => () => void }} Status */
+
 const DEMO_PERSON = { id: "demo", email: "probe@example.invalid", name: "Probe-Person" };
+
+/**
+ * Netzstand und Zahl der wartenden Änderungen; `abo` meldet sofort und bei jeder Änderung davon.
+ * @param {() => Promise<number>} zaehle
+ * @returns {Status}
+ */
+function statusVon(zaehle) {
+  return {
+    wartend: zaehle,
+    abo(cb) {
+      let aktiv = true;
+      const melde = async () => {
+        const n = await zaehle().catch(() => 0);
+        if (aktiv) cb({ online: navigator.onLine, wartend: n });
+      };
+      const ereignisse = ["online", "offline", WARTESCHLANGE_GEAENDERT];
+      for (const e of ereignisse) globalThis.addEventListener(e, melde);
+      void melde();
+      return () => {
+        aktiv = false;
+        for (const e of ereignisse) globalThis.removeEventListener(e, melde);
+      };
+    },
+  };
+}
 
 /**
  * Öffnet die Datenquelle: Demo (Speicher) oder Supabase.
@@ -23,6 +51,8 @@ const DEMO_PERSON = { id: "demo", email: "probe@example.invalid", name: "Probe-P
  *   demo: boolean,
  *   anmelden: () => Promise<{ id: string, email: string, name: string }>,
  *   tabelle: (name: string, opt?: { regeln?: Regeln, sortierung?: string }) => Tabelle,
+ *   abmelden: () => Promise<void>,
+ *   status: Status,
  *   mitteilen: (m: Mitteilung) => Promise<void>,
  *   aboSpeichern: (abo: import("./push.js").PushAbo) => Promise<void>
  * }}
@@ -35,6 +65,8 @@ export function oeffneQuelle(demoDaten, opt = {}) {
     return {
       demo,
       anmelden: async () => DEMO_PERSON,
+      abmelden: async () => {},
+      status: statusVon(async () => 0),
       tabelle(name) {
         const vorhanden = tabellen.get(name);
         if (vorhanden) return vorhanden;
@@ -58,6 +90,12 @@ export function oeffneQuelle(demoDaten, opt = {}) {
       abgleichLaeuft = true;
       return person;
     },
+    // Abmelden leert auch den lokalen Speicher: Zeilen und offene Änderungen gehören zur abgemeldeten Person.
+    async abmelden() {
+      await (await lokal).leeren();
+      await abmelden();
+    },
+    status: statusVon(async () => wartend(await lokal)),
     tabelle: (name, o = {}) => tabelle(name, { ...o, lokal }),
     // Mitteilungen nur online: sie planen einen Versand und brauchen keine Warteschlange.
     async mitteilen(m) {

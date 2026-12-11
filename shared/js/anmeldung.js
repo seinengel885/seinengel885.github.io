@@ -1,5 +1,5 @@
 import { h } from "./dom.js";
-import { client } from "./supabase.js";
+import { client, SITZUNG_SCHLUESSEL } from "./supabase.js";
 import { folgeTastatur } from "./viewport.js";
 
 /** @typedef {{ id: string, email: string, name: string }} Person */
@@ -141,8 +141,8 @@ function zeigeAnmeldung(sb, meldung) {
   };
 }
 
-/** Der Anzeigename steht in `allowed_users` (jede Person sieht nur ihre Zeile). */
 /**
+ * Der Anzeigename steht in `allowed_users` (jede Person sieht nur ihre Zeile) und wird für offline gemerkt.
  * @param {any} sb
  * @param {string} email
  * @returns {Promise<string>}
@@ -151,12 +151,39 @@ async function namenHolen(sb, email) {
   let name = "";
   try {
     name = (await sb.from("allowed_users").select("name").maybeSingle()).data?.name || "";
-  } catch {}
+    if (name) localStorage.setItem("haus-name", name);
+    else name = localStorage.getItem("haus-name") || "";
+  } catch {
+    try {
+      name = localStorage.getItem("haus-name") || "";
+    } catch {}
+  }
   return name || String(email || "").split("@")[0];
 }
 
 /**
- * Meldet an: vorhandene Sitzung, sonst E-Mail-Code. Erfüllt sich, sobald jemand angemeldet ist.
+ * Netzfehler beim Lesen der Sitzung: supabase-js kann ein abgelaufenes Token ohne Netz nicht erneuern,
+ * meldet dann `AuthRetryableFetchError` und behält die gespeicherte Sitzung (beim nächsten Netz erneuert es sie selbst).
+ * @param {any} error
+ * @returns {boolean}
+ */
+const istNetzfehler = (error) => !!error && (error.name === "AuthRetryableFetchError" || navigator.onLine === false);
+
+/**
+ * Die von supabase-js gespeicherte Sitzung, auch wenn ihr Token abgelaufen ist.
+ * @returns {any}
+ */
+function gespeicherteSitzung() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SITZUNG_SCHLUESSEL) ?? "null");
+    return s?.user?.id ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Meldet an: vorhandene (auch offline gespeicherte) Sitzung, sonst E-Mail-Code. Erfüllt sich, sobald jemand angemeldet ist.
  * @returns {Promise<Person>}
  */
 export async function anmelden() {
@@ -168,10 +195,12 @@ export async function anmelden() {
     if (ereignis === "SIGNED_OUT") location.reload();
   });
   const { data, error } = await sb.auth.getSession();
-  if (error) console.error("Sitzung konnte nicht gelesen werden:", error);
+  // Offline gilt die gespeicherte Person als angemeldet; die Maske erscheint nur ohne gespeicherte Sitzung.
+  const vorhanden = data?.session ?? (istNetzfehler(error) ? gespeicherteSitzung() : null);
+  if (error && !vorhanden) console.error("Sitzung konnte nicht gelesen werden:", error);
   /** @type {Promise<any>} */
-  const sitzung = data?.session
-    ? Promise.resolve(data.session)
+  const sitzung = vorhanden
+    ? Promise.resolve(vorhanden)
     : new Promise((fertig) => {
         const { data: abo } = sb.auth.onAuthStateChange((/** @type {string} */ _ereignis, /** @type {any} */ s) => {
           if (s) {
