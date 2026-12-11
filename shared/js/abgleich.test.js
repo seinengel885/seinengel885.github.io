@@ -70,10 +70,28 @@ describe("zusammenfuehren", () => {
     });
   });
 
+  it("vergleicht Zeiten als Zeitpunkte, nicht als Text", () => {
+    const server = mitServer({ titel: "S", geaendert_am: "2026-01-01T10:00:00.123456+00:00" });
+    // Textvergleich ("Z" > ".") ließe lokal gewinnen, obwohl lokal früher ist.
+    expect(zusammenfuehren(basis, { titel: "L" }, server, [], "2026-01-01T10:00:00Z", regeln)).toEqual({
+      aktion: "nichts",
+    });
+    expect(zusammenfuehren(basis, { titel: "L" }, server, [], "2026-01-01T10:00:00.500Z", regeln)).toEqual({
+      aktion: "schreiben",
+      werte: { titel: "L" },
+    });
+  });
+
+  it("anlegen uebernimmt keine alten Metafelder", () => {
+    const b = { ...basis, geaendert_von: "a" };
+    const r = zusammenfuehren(b, { erledigt: false }, null, [], "t", regeln);
+    expect(r).toEqual({ aktion: "anlegen", werte: { id: "z1", erledigt: false, titel: "A", reihenfolge: 1 } });
+  });
+
   it("server geloescht, lokal widerspricht", () => {
     expect(zusammenfuehren(basis, { erledigt: false }, null, [], "2026-01-01T13:00:00Z", regeln)).toEqual({
       aktion: "anlegen",
-      werte: { ...basis, erledigt: false },
+      werte: { id: "z1", titel: "A", reihenfolge: 1, erledigt: false },
     });
   });
 
@@ -84,6 +102,11 @@ describe("zusammenfuehren", () => {
 });
 
 describe("loeschenGegen", () => {
+  it("ignoriert Metafelder wie geaendert_von", () => {
+    const server = mitServer({ erledigt: true, geaendert_von: "anderes-geraet" });
+    expect(loeschenGegen({ ...basis, geaendert_von: "a" }, server, regeln)).toEqual({ aktion: "loeschen" });
+  });
+
   it("loescht gegen unveraenderten oder harmlosen Server", () => {
     expect(loeschenGegen(basis, basis, regeln)).toEqual({ aktion: "loeschen" });
     expect(loeschenGegen(basis, mitServer({ erledigt: true, reihenfolge: 3 }), regeln)).toEqual({ aktion: "loeschen" });

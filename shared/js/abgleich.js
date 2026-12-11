@@ -5,6 +5,15 @@
  * @typedef {{ art: "anlegen"|"aendern"|"loeschen", id: string, werte?: object, basis?: Zeile|null, zeit: string }} Auftrag
  */
 
+/** Verwaltungsfelder: nie Teil eines Inhaltsvergleichs. */
+const META = ["id", "erstellt_am", "geaendert_am", "geaendert_von"];
+
+/** Zeile ohne Versionsstempel, damit ein neu angelegter Eintrag keinen alten Stand erbt. */
+const ohneStempel = (/** @type {Zeile} */ z) => {
+  const { geaendert_am: _am, geaendert_von: _von, ...rest } = z;
+  return rest;
+};
+
 /** Flache Felder, Arrays als Ganzes: gleich, wenn die JSON-Darstellung gleich ist. */
 const gleich = (/** @type {any} */ a, /** @type {any} */ b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -24,10 +33,10 @@ const gleichgerichtet = (/** @type {string} */ feld, /** @type {any} */ wert, /*
  * @returns {{ aktion: "schreiben", werte: object } | { aktion: "nichts" } | { aktion: "anlegen", werte: object }}
  */
 export function zusammenfuehren(basis, lokal, server, zwischen, zeitLokal, regeln) {
-  const felder = Object.entries(lokal);
+  const felder = Object.entries(lokal).filter(([f]) => !META.includes(f));
   if (server === null) {
     const widerspruch = felder.some(([f, w]) => !gleichgerichtet(f, w, regeln));
-    return widerspruch ? { aktion: "anlegen", werte: { ...basis, ...lokal } } : { aktion: "nichts" };
+    return widerspruch ? { aktion: "anlegen", werte: { ...ohneStempel(basis), ...lokal } } : { aktion: "nichts" };
   }
   /** @type {Record<string, any>} */
   const werte = {};
@@ -39,7 +48,7 @@ export function zusammenfuehren(basis, lokal, server, zwischen, zeitLokal, regel
     } else if (feld in (regeln.sicher ?? {})) {
       const sicher = regeln.sicher?.[feld];
       if (!gleich(server[feld], sicher)) werte[feld] = sicher;
-    } else if (zeitLokal > server.geaendert_am) {
+    } else if (Date.parse(zeitLokal) > Date.parse(server.geaendert_am)) {
       werte[feld] = wert;
     }
   }
@@ -55,7 +64,7 @@ export function zusammenfuehren(basis, lokal, server, zwischen, zeitLokal, regel
  */
 export function loeschenGegen(basis, server, regeln) {
   if (server === null) return { aktion: "nichts" };
-  const geaendert = Object.keys(server).filter((f) => f !== "geaendert_am" && !gleich(server[f], basis[f]));
+  const geaendert = Object.keys(server).filter((f) => !META.includes(f) && !gleich(server[f], basis[f]));
   return geaendert.every((f) => gleichgerichtet(f, server[f], regeln))
     ? { aktion: "loeschen" }
     : { aktion: "behalten" };
