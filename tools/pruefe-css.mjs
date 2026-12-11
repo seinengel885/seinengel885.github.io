@@ -120,9 +120,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     dateien.filter((p) => p.endsWith("/app.json")).map((p) => [dirname(p), JSON.parse(readFileSync(p, "utf8"))]),
   );
   const appOrdner = (/** @type {string} */ p) => [...apps.keys()].find((o) => p.startsWith(`${o}/`));
+  /** @type {string[]} Altbestand in App-Ordnern; die Liste darf nur schrumpfen. */
+  const ausnahmen = JSON.parse(readFileSync(new URL("css-ausnahmen.json", import.meta.url), "utf8"));
   /** @type {string[]} */
   const meldungen = [];
-  for (const p of dateien) {
+  for (const p of dateien.filter((d) => !ausnahmen.includes(d))) {
     const ordner = appOrdner(p);
     if (p.endsWith(".css") && (p.startsWith("shared/css/") || ordner)) {
       meldungen.push(...pruefeCss(p, readFileSync(p, "utf8"), ordner ? apps.get(ordner).css : undefined));
