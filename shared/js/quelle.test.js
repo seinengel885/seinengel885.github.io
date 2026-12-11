@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, test } from "vitest";
+import "fake-indexeddb/auto";
+import { afterEach, expect, test, vi } from "vitest";
 import { oeffneQuelle } from "./quelle.js";
 
 afterEach(() => {
   globalThis.DEMO = undefined;
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 test("Demo: anmelden liefert Probe-Person", async () => {
@@ -35,4 +37,16 @@ test("Demo: aboSpeichern ist ein no-op", async () => {
   await expect(
     q.aboSpeichern({ endpoint: "https://example.invalid/e", p256dh: "P", auth_schluessel: "A", geraet: "G" }),
   ).resolves.toBeUndefined();
+});
+
+test("Supabase: tabelle schreibt zuerst lokal, auch ohne Netz", async () => {
+  const ohneNetz = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  vi.stubGlobal("supabase", { createClient: () => ({ from: ohneNetz }) });
+  window.BACKEND_CONFIG = { url: "x", key: "y", bucket: "b" };
+  const q = oeffneQuelle({}, { praefix: "probe" });
+  const z = await q.tabelle("probe_x", { regeln: { sicher: { erledigt: false } } }).anlegen({ titel: "A" });
+  expect(z).toMatchObject({ titel: "A", id: expect.any(String) });
+  expect(await q.tabelle("probe_x").liste()).toEqual([z]);
 });
