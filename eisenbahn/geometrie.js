@@ -1,6 +1,6 @@
 /* Lage von Fahrzeugen: hinter der Lok über die gefahrenen Stücke, in Stumpfgleisen neben der Weiche. */
 import { auf, KNOTEN_RADIUS, kante, laenge, linie, punktAuf } from "./netz.js";
-import { ORTE, SW, UEBERGANG } from "./welt.js";
+import { masse, ORTE, WAGEN_LAENGE } from "./welt.js";
 
 export { BREITE, HOEHE, punktAuf } from "./netz.js";
 
@@ -13,9 +13,6 @@ export function lageHinten(zug, d) {
   while (s < 0 && i > 0) s += laenge(zug.spur[--i]);
   return punktAuf(zug.spur[i], s);
 }
-
-/** Abstand der Stumpfgleise vom Streckengleis. */
-const SEITE = 22;
 
 /** @type {Map<string, import("./netz.js").Linie>} */
 const stuempfe = new Map();
@@ -34,11 +31,16 @@ function stumpf(id, gleis) {
   const seite = ort.kante.length > 1 && richtung === "-" ? -1 : 1;
   /** @type {[number, number][]} */
   const punkte = [];
-  for (let zurueck = 0; zurueck <= KNOTEN_RADIUS + SW; zurueck += 0.5) {
-    const p = auf(kante(`${ort.kante}${richtung}`), KNOTEN_RADIUS + SW - zurueck);
-    const t = Math.min(1, zurueck / UEBERGANG);
-    const tiefe = seite * SEITE * t * t * (3 - 2 * t);
-    punkte.push([p.x - p.dy * tiefe, p.y + p.dx * tiefe]);
+  const { weiche, vorlauf, tiefe } = masse(id);
+  const k = kante(`${ort.kante}${richtung}`);
+  const ab = KNOTEN_RADIUS + weiche;
+  for (let zurueck = 0; zurueck <= Math.max(ab, vorlauf + 6 * WAGEN_LAENGE); zurueck += 0.5) {
+    // Reicht das Stumpfgleis über den Anfang der Kante hinaus, läuft es gerade weiter.
+    const p = auf(k, ab - zurueck);
+    const ueber = Math.min(0, ab - zurueck);
+    const t = Math.min(1, zurueck / vorlauf);
+    const quer = seite * tiefe * t * t * (3 - 2 * t);
+    punkte.push([p.x + p.dx * ueber - p.dy * quer, p.y + p.dy * ueber + p.dx * quer]);
   }
   l = linie(punkte);
   stuempfe.set(name, l);
@@ -52,7 +54,7 @@ function stumpf(id, gleis) {
  */
 export function fahrzeug(id, u, gleis) {
   const ort = ortMit(id);
-  if (u >= 0) return punktAuf(`${ort.kante}${ort.gleise[gleis]}`, SW + u);
+  if (u >= 0) return punktAuf(`${ort.kante}${ort.gleise[gleis]}`, masse(id).weiche + u);
   const p = auf(stumpf(id, gleis), -u);
   return { x: p.x, y: p.y, dx: -p.dx, dy: -p.dy };
 }

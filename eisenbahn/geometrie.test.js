@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fahrzeug, lageHinten, punktAuf } from "./geometrie.js";
 import { abzweige, BREITE, HOEHE, laenge, verbinder } from "./netz.js";
-import { HALT, haltAm, ORTE, PLATZ, SW, UEBERGANG, WAGEN_LAENGE } from "./welt.js";
+import { haltAm, masse, ORTE, PLATZ, WAGEN_LAENGE } from "./welt.js";
 
 /** @param {{x: number, y: number}} a @param {{x: number, y: number}} b */
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -13,8 +13,8 @@ const NETZ = RICHTUNGEN.flatMap((k) =>
     Array.from({ length: Math.ceil(laenge(s) / 2) + 1 }, (_, i) => ({ kante: k.slice(0, -1), ...punktAuf(s, i * 2) })),
   ),
 );
-/** Längstes Stumpfgleis: fünf Plätze am Rangierbahnhof. */
-const TIEF = UEBERGANG + 5 * WAGEN_LAENGE;
+/** Längstes Stumpfgleis: fünf Plätze am Rangierbahnhof. @param {string} ort */
+const tief = (ort) => masse(ort).vorlauf + 5 * WAGEN_LAENGE;
 
 describe("Netz im Feld", () => {
   it("ist an jedem Knoten ohne Sprung verbunden und bleibt im Spielfeld", () => {
@@ -41,14 +41,16 @@ describe("Orte", () => {
         expect(haltAm(ort, r), ort.id).toBeGreaterThan(0);
         expect(haltAm(ort, r), ort.id).toBeLessThanOrEqual(laenge(`${ort.kante}${r}`));
       }
-      expect(SW).toBeLessThan(laenge(`${ort.kante}+`));
+      expect(masse(ort.id).weiche).toBeLessThan(laenge(`${ort.kante}+`));
+      // Der längste Zug (fünf Wagen) steht zum Rangieren ganz hinter der Weiche.
+      expect(masse(ort.id).halt, ort.id).toBeGreaterThanOrEqual(5 * WAGEN_LAENGE + 8);
     }
   });
 
   it("haben Stumpfgleise, die frei von anderen Gleisen liegen", () => {
     for (const ort of ORTE) {
       ort.gleise.forEach((_, g) => {
-        for (let u = -UEBERGANG; u >= -TIEF; u -= 2) {
+        for (let u = -masse(ort.id).vorlauf; u >= -tief(ort.id); u -= 2) {
           const p = fahrzeug(ort.id, u, g);
           const nah = Math.min(...NETZ.filter((q) => q.kante !== ort.kante).map((q) => abstand(p, q)));
           expect(nah, `${ort.id}:${g} bei ${u}`).toBeGreaterThan(11);
@@ -60,7 +62,7 @@ describe("Orte", () => {
   it("halten die Wagen auf den Stumpfgleisen im Abstand, in Gleisrichtung", () => {
     for (const ort of ORTE) {
       ort.gleise.forEach((_, g) => {
-        for (let u = 0; u > -TIEF; u -= 2) {
+        for (let u = 0; u > -tief(ort.id); u -= 2) {
           const d = abstand(fahrzeug(ort.id, u, g), fahrzeug(ort.id, u - WAGEN_LAENGE, g));
           expect(d, `${ort.id}:${g} bei ${u}`).toBeGreaterThan(14);
           expect(d, `${ort.id}:${g} bei ${u}`).toBeLessThan(17.5);
@@ -75,11 +77,17 @@ describe("Orte", () => {
   });
 });
 
+describe("Zeche", () => {
+  it("liegt am Arm nach 3 Uhr", () => {
+    expect(ORTE.find((o) => o.id === "zeche")?.kante).toBe("O");
+  });
+});
+
 describe("Ortsbild", () => {
   it("liegt im Feld direkt am Bahnsteig, ohne sich mit einem anderen Ort zu überdecken", () => {
     for (const ort of ORTE) {
       const [x, y] = PLATZ[ort.id];
-      const mitte = punktAuf(`${ort.kante}${ort.gleise[0]}`, SW + (HALT + 30) / 2);
+      const mitte = punktAuf(`${ort.kante}${ort.gleise[0]}`, masse(ort.id).weiche + (masse(ort.id).halt + 30) / 2);
       expect(abstand({ x, y }, mitte), ort.id).toBeLessThan(65);
       for (const andere of ORTE.filter((o) => o !== ort)) {
         const [ax, ay] = PLATZ[andere.id];

@@ -5,7 +5,7 @@ import { zeichneOrte } from "./landschaft.js";
 import { abzweige, KANTENNAMEN, laenge, verbinder } from "./netz.js";
 import { neuerRauch, zeichneRauch } from "./rauch.js";
 import { zeichneSignale } from "./signal.js";
-import { HALT, ORTE, offen, prellbock, SW, WAGEN_LAENGE } from "./welt.js";
+import { masse, ORTE, offen, prellbock, WAGEN_LAENGE } from "./welt.js";
 
 const rauch = neuerRauch();
 
@@ -92,7 +92,8 @@ function bahnsteig(c, ort) {
   c.strokeStyle = LAND.bahnsteig;
   c.lineWidth = 6;
   c.beginPath();
-  for (let w = SW + 24; w <= SW + HALT + 6; w += 4) {
+  const { weiche, halt } = masse(ort.id);
+  for (let w = weiche + 24; w <= weiche + halt + 6; w += 4) {
     const p = punktAuf(`${ort.kante}${richtung}`, w);
     c.lineTo(p.x + p.dy * seite, p.y - p.dx * seite);
   }

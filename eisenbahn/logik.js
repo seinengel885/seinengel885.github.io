@@ -3,7 +3,7 @@
    Gekuppelt wird nur am Zugende: Der Zug schiebt ins Stumpfgleis, gibt ab oder holt und fährt zurück. */
 import { fahreWeiter, stelleEin } from "./fahren.js";
 import { arbeite, neueNachfrage } from "./fracht.js";
-import { HALT, ORTE, plaetze, prellbock, STRECKEN, SW, WAGEN_LAENGE } from "./welt.js";
+import { HALT, masse, ORTE, plaetze, prellbock, STRECKEN, SW, WAGEN_LAENGE } from "./welt.js";
 
 export { offen } from "./welt.js";
 
@@ -65,7 +65,7 @@ export function neuesSpiel() {
  * @param {Spiel} z @param {"ab"|"an"} art @param {number} gleis @param {number} anzahl
  */
 function rangiere(z, art, gleis, anzahl) {
-  z.zug.u = HALT;
+  z.zug.u = masse(/** @type {string} */ (z.zug.ort)).halt;
   z.zug.manoever = { art, gleis, anzahl, zurueck: false };
 }
 
@@ -114,9 +114,10 @@ function schiebe(z, dt) {
   const ort = /** @type {string} */ (zug.ort);
   const liegen = z.gleise[`${ort}:${m.gleis}`];
   // Vor bringt das Zugende genau an die Wagen im Gleis bzw. an den Prellbock.
-  const ziel = m.zurueck ? HALT : prellbock(z, ort) + (liegen.length + zug.wagen.length) * WAGEN_LAENGE;
+  const { weiche, halt } = masse(ort);
+  const ziel = m.zurueck ? halt : prellbock(z, ort) + (liegen.length + zug.wagen.length) * WAGEN_LAENGE;
   zug.u = naeher(zug.u, ziel, RANGIERTEMPO * dt);
-  zug.w = SW + zug.u;
+  zug.w = weiche + zug.u;
   if (zug.u !== ziel) return;
   if (m.zurueck) {
     zug.manoever = null;

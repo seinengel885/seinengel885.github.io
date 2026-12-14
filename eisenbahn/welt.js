@@ -16,7 +16,12 @@ import { laenge } from "./netz.js";
  * @typedef {{ wagen: number[], spur: string[], w: number, u: number, ort: string|null, fahrt: "voll"|"stopp",
  *   pfeil: "links"|"rechts"|null, manoever: Manoever|null }} Zug
  */
-/** @typedef {{ id: string, kurz: string, name: string, kante: string, gleise: ("+"|"-")[] }} Ort */
+/**
+ * Maße eines Orts: `weiche` ab Anfang des Kantenkerns, `halt` der Lok hinter der Weiche, `vorlauf` vom Weichenpunkt
+ * bis zum ersten Stellplatz, `tiefe` Abstand des Stumpfgleises vom Streckengleis.
+ * @typedef {{ weiche: number, halt: number, vorlauf: number, tiefe: number }} Masse
+ */
+/** @typedef {{ id: string, kurz: string, name: string, kante: string, gleise: ("+"|"-")[], masse?: Masse }} Ort */
 /**
  * @typedef {object} Spiel
  * @property {Zug} zug
@@ -41,13 +46,23 @@ export const HALT = 100;
 export const SW = 104;
 /** Kurve von der Weiche bis zum ersten Stellplatz. */
 export const UEBERGANG = 20;
+/** @type {Masse} */
+const MASSE = { weiche: SW, halt: HALT, vorlauf: UEBERGANG, tiefe: 22 };
 
 export const ORTE = /** @type {Ort[]} */ ([
   { id: "stadt", kurz: "Stadt", name: "Stadt", kante: "NW", gleise: ["+"] },
   { id: "forst", kurz: "Forst", name: "Forst", kante: "SW", gleise: ["-"] },
   { id: "rangier", kurz: "Rangier", name: "Rangierbahnhof", kante: "N", gleise: ["+", "-"] },
   { id: "dorf", kurz: "Dorf", name: "Dorf", kante: "SO", gleise: ["+"] },
-  { id: "zeche", kurz: "Zeche", name: "Zeche", kante: "S", gleise: ["-"] },
+  // Der Arm ist kurz: Weiche gleich hinter der Mitte, das Stumpfgleis läuft über die Kreuzung zurück.
+  {
+    id: "zeche",
+    kurz: "Zeche",
+    name: "Zeche",
+    kante: "O",
+    gleise: ["-"],
+    masse: { weiche: 6, halt: 90, vorlauf: 52, tiefe: 30 },
+  },
   { id: "saege", kurz: "Säge", name: "Sägewerk", kante: "NO", gleise: ["+"] },
 ]);
 
@@ -79,13 +94,17 @@ export const MAX_STUFE = 2;
 
 /** @param {string} ort */
 export const ortNummer = (ort) => ORTE.findIndex((o) => o.id === ort);
+/** @param {string} ort @returns {Masse} */
+export const masse = (ort) => ORTE[ortNummer(ort)].masse ?? MASSE;
 /**
  * Wo die Lok in Fahrtrichtung `richtung` am Ort hält (Weg im Kantenkern). Gibt es dafür ein Gleis, steht der Zug
  * zum Rangieren hinter der Weiche, sonst in Gegenrichtung am selben Bahnsteig.
  * @param {Ort} ort @param {"+"|"-"} richtung
  */
-export const haltAm = (ort, richtung) =>
-  ort.gleise.includes(richtung) ? SW + HALT : laenge(`${ort.kante}+`) - SW - 10;
+export const haltAm = (ort, richtung) => {
+  const { weiche, halt } = masse(ort.id);
+  return ort.gleise.includes(richtung) ? weiche + halt : laenge(`${ort.kante}+`) - weiche - 10;
+};
 
 /** Ist der Ort befahrbar? @param {Spiel} z @param {string} ort */
 export const offen = (z, ort) => ort !== "zeche" || z.zeche;
@@ -96,7 +115,7 @@ export const PLATZ = /** @type {Record<string, [number, number]>} */ ({
   forst: [80, 428],
   rangier: [108, 196],
   dorf: [247, 452],
-  zeche: [110, 480],
+  zeche: [236, 316],
   saege: [258, 86],
 });
 
@@ -106,7 +125,7 @@ const LAGE = /** @type {Record<string, [number, number]>} */ ({
   forst: [80, 428],
   rangier: [108, 196],
   dorf: [256, 452],
-  zeche: [122, 480],
+  zeche: [236, 316],
   saege: [258, 86],
 });
 
@@ -119,4 +138,4 @@ export function entfernung(a, b) {
 /** Stellplätze eines Stumpfgleises. @param {Spiel} z @param {string} ort */
 export const plaetze = (z, ort) => (ort === "rangier" ? 3 : 2) + z.stufe;
 /** Ortsmaß am Prellbock. @param {Spiel} z @param {string} ort */
-export const prellbock = (z, ort) => -(UEBERGANG + plaetze(z, ort) * WAGEN_LAENGE);
+export const prellbock = (z, ort) => -(masse(ort).vorlauf + plaetze(z, ort) * WAGEN_LAENGE);
