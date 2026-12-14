@@ -123,7 +123,7 @@ export const PLATZ = /** @type {Record<string, [number, number]>} */ ({
   stadt: [90, 80],
   forst: [92, 455],
   rangier: [188, 205],
-  dorf: [274, 322],
+  dorf: [284, 322],
   zeche: [166, 318],
   saege: [312, 96],
 });
@@ -133,7 +133,7 @@ const LAGE = /** @type {Record<string, [number, number]>} */ ({
   stadt: [90, 80],
   forst: [92, 455],
   rangier: [188, 205],
-  dorf: [274, 322],
+  dorf: [284, 322],
   zeche: [166, 318],
   saege: [312, 96],
 });

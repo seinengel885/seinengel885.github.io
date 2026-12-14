@@ -78,7 +78,7 @@
   flex-direction: column;
   justify-content: flex-end;
   flex: none;
-  width: var(--tipp);
+  width: calc(var(--tipp) * 1.2);
   height: 100%;
   padding: var(--abst-1);
   border: 1px solid var(--linie);
