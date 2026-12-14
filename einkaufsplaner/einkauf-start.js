@@ -1,5 +1,5 @@
 /* Startet die Einkaufsliste auf den Zeilen-Tabellen und übergibt sie der Seite (window.ekStart im Seitenskript).
-   Wochenplan, Rezepte und Erfahrungen laufen bis zu ihrer Umstellung noch über shared/backend.js. */
+   Dazu Wochenplan und Erfahrungen. Rezepte laufen bis zu ihrer Umstellung noch über shared/backend.js. */
 import { client } from "../shared/js/supabase.js";
 import {
   alsFelder,
@@ -7,6 +7,7 @@ import {
   auftragAusfuehren,
   ladeEinkauf,
 } from "./daten/einkauf.js";
+import { erfahrungAusZeile, ladePlan, tagAusZeile } from "./daten/plan.js";
 import { oeffneEinkaufsplaner } from "./daten/quelle.js";
 
 const w = /** @type {any} */ (window);
@@ -19,6 +20,9 @@ const auftraege = quelle.tabelle("ek_auftraege");
 
 w.ekStart?.({
   einkauf: ladeEinkauf(quelle),
+  plan: ladePlan(quelle),
+  tagAusZeile,
+  erfahrungAusZeile,
   alsItem,
   alsFelder,
   /** @param {(a: any[]) => void} cb */

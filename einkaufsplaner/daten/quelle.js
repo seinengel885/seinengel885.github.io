@@ -9,6 +9,14 @@ const zeile = (w) => ({ id: `demo-${++nr}`, erstellt_am: Z, geaendert_am: Z, ...
 const eintrag = (name, kategorie, w = {}) =>
   zeile({ liste: "Einkaufsliste", name, kategorie, menge: "", logos: [], abgehakt: false, reihenfolge: nr * 1000, ...w });
 
+/** Datum `n` Tage ab heute (JJJJ-MM-TT, Ortszeit). */
+const tag = (/** @type {number} */ n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const TAG_LEER = { gericht: "", notiz: "", rezept_id: null, tags: [], joker: false, reihenfolge: 0, bewertung: null, kommentar: "", info: null };
+
 /** Erfundene Startdaten je Tabelle (nur Demo und Vorschau). */
 export const DEMO_DATEN = {
   ek_eintraege: [
@@ -26,6 +34,15 @@ export const DEMO_DATEN = {
     zeile({ kategorie: "Vorrat", wort: "dose", fest: true, logos: [] }),
   ],
   ek_vorrat: [zeile({ wort: "Salz" })],
+  ek_tage: [
+    zeile({ ...TAG_LEER, datum: tag(-2), gericht: "Brot und Salat", bewertung: "gut" }),
+    zeile({ ...TAG_LEER, datum: tag(0), gericht: "Gemüsepfanne", info: "Besuch" }),
+    zeile({ ...TAG_LEER, datum: tag(1), gericht: "Linsensuppe", notiz: "Wer kocht?" }),
+    zeile({ ...TAG_LEER, datum: "2099-12-31", gericht: "Nudeln mit Tomatensoße", joker: true, reihenfolge: 1000 }),
+  ],
+  ek_erfahrungen: [
+    zeile({ kategorie: "Planung", titel: "Beispiel: Einmal pro Woche etwas Schnelles", text: "Erfundener Eintrag.", bewertung: null, woche: 1, reihenfolge: 1, kat_reihenfolge: 1 }),
+  ],
   ek_einheiten: ["g", "kg", "ml", "l", "Dose", "Dosen", "Netz", "Pck"].map((wort) => zeile({ wort })),
 };
 

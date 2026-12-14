@@ -316,7 +316,7 @@ body.dragmode #v-week{padding-bottom:110px}
 
 <script src="../shared/vendor/supabase-js-2.117.3.js"></script>
 <script src="../shared/config.js"></script>
-<script src="../shared/backend.js" data-app="einkaufsplan" data-merken="shopping einstellungen days erfahrungen rezepte bilder lieblinge"></script>
+<script src="../shared/backend.js" data-app="einkaufsplan" data-merken="einstellungen rezepte bilder lieblinge"></script>
 <script src="../shared/version.js"></script>
 <script src="../shared/footer.js"></script>
 <script src="rezepte.js"></script>
@@ -429,7 +429,7 @@ function calendar(){
 function shownDays(){ return calendar().filter(x=>!x.gap) }
 const dayById=id=>days.find(d=>d.id===id)||shownDays().find(d=>d.id===id);
 /* Virtuelle Tage gibt es noch nicht in der Datenbank: dort anlegen statt ändern */
-const saveDay=(d,patch,msg)=>d.virtual?save("days/"+d.id,{date:d.date,...patch},msg,true):save("days/"+d.id,patch,msg);
+const saveDay=(d,patch,msg)=>d.virtual?save("days/"+crypto.randomUUID(),{date:d.date,...patch},msg,true):save("days/"+d.id,patch,msg);
 /* Gestern (bzw. den ersten Tag ab gestern) direkt unter den Kopf rollen. keepY erlaubt die Position,
    auch wenn darunter weniger als eine Bildschirmhöhe Inhalt steht (holdTo: foldpad gibt den Platz). */
 function anchorYesterday(){
@@ -776,17 +776,17 @@ async function dEnd(cancel){
 function changesFor(L){
   const strip=({id,virtual,...rest})=>rest, byId=new Map([...shownDays(),...days].map(d=>[d.id,d])), ch=[];
   for(const id of L.reg){
-    if(id===NEWDAY){ const k=L.day.get(id); if(k){ const nd=nextPlanDate(); ch.push({id:nd,prev:null,next:{date:nd,...mealOf(byId.get(k))}}) } continue }
+    if(id===NEWDAY){ const k=L.day.get(id); if(k){ const nd=nextPlanDate(); ch.push({id:crypto.randomUUID(),prev:null,next:{date:nd,...mealOf(byId.get(k))}}) } continue }
     const d=byId.get(id), k=L.day.get(id), m=k?mealOf(byId.get(k)):EMPTY_MEAL;
-    if(JSON.stringify(m)!==JSON.stringify(mealOf(d))) ch.push({id,prev:d.virtual?null:strip(d),next:{...strip(d),...m}});
+    /* virtuelle Tage (id = Datum) bekommen beim Anlegen eine eigene id */
+    if(JSON.stringify(m)!==JSON.stringify(mealOf(d))) ch.push({id:d.virtual?crypto.randomUUID():id,prev:d.virtual?null:strip(d),next:{...strip(d),...m}});
   }
   const keepJ=new Set(L.jok);
   for(const j of days.filter(d=>d.joker)) if(!keepJ.has(j.id)) ch.push({id:j.id,prev:strip(j),next:null});
-  const stamp=Date.now();
   L.jok.forEach((k,i)=>{
     const o=(i+1)*1000, d=byId.get(k);
     if(d.joker){ if(d.order!==o) ch.push({id:k,prev:strip(d),next:{...strip(d),order:o}}) }
-    else ch.push({id:`joker-${stamp}-${i}`,prev:null,next:{date:"2099-12-31",joker:true,...mealOf(d),order:o}});
+    else ch.push({id:crypto.randomUUID(),prev:null,next:{date:"2099-12-31",joker:true,...mealOf(d),order:o}});
   });
   return ch;
 }
@@ -815,9 +815,10 @@ async function applyDays(ch,which){
   }
   days.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0); renderDays();
   try{
-    for(const c of ch){ const body=c[which]; if(body) await db.doc("days/"+c.id).set(body); else await db.doc("days/"+c.id).delete() }
-    refreshers.forEach(f=>f()); ch.ok=true;
-  }catch(err){ ch.ok=false; for(const c of ch) overlay.delete(c.id); refreshers.forEach(f=>f()); fail(err) }
+    if(!ek) throw new Error("Wochenplan noch nicht geladen");
+    for(const c of ch){ const body=c[which]; if(body) await ek.plan.tag.setzen(c.id,body); else await ek.plan.tag.loeschen(c.id) }
+    ch.ok=true;
+  }catch(err){ ch.ok=false; for(const c of ch) overlay.delete(c.id); fail(err) }
 }
 function moveUndo(msg,ch){
   const t=$("#toast"); t.innerHTML=`${esc(msg)} <button class="undo" type="button">Rückgängig</button>`; t.hidden=false;
@@ -825,7 +826,7 @@ function moveUndo(msg,ch){
   t.querySelector(".undo").onclick=async()=>{ clearTimeout(toast.h); t.hidden=true; await applyDays(ch,"prev"); if(ch.ok) toast("Rückgängig gemacht") };
 }
 
-/* Erfahrungen: Sammlung "erfahrungen", von Claude gepflegt (Rückblick am Wochenende). Nur lesen. */
+/* Erfahrungen: Tabelle ek_erfahrungen, von Claude gepflegt (Rückblick am Wochenende). Nur lesen. */
 function renderExp(){
   const el=$("#exp-body"); if(!el) return;
   if(!exps.length){el.innerHTML=`<div class="state"><strong>Noch keine Erfahrungen</strong>Nach dem Wochenrückblick stehen sie hier.</div>`;return}
@@ -1550,6 +1551,8 @@ async function finishDrag(){
 }
 /* Speicher */
 async function save(path,data,msg,create){
+  if(path.startsWith("days/")){ const id=path.slice(5), cur=days.find(x=>x.id===id), {id:_,virtual:__,...alt}=cur||{};
+    try{ if(!ek) throw new Error("Wochenplan noch nicht geladen"); await ek.plan.tag.setzen(id,create?data:{...alt,...data}); if(msg) toast(msg) }catch(err){fail(err)} return }
   if(path.startsWith("shopping/")){ try{await shopUpd(path.slice(9),data); if(msg) toast(msg)}catch(err){fail(err)} return }
   if(!db) return toast("Speichern geht hier gerade nicht.");
   try{await (create?db.doc(path).set(data):db.doc(path).update(data)); refreshers.forEach(f=>f()); if(msg) toast(msg)}catch(err){fail(err)}
@@ -1797,12 +1800,13 @@ async function runOrders(){
   }finally{orders.busy=false}
 }
 
-/* Einkaufsliste, Einstellungen der Einkaufsliste und Aufträge: kommen aus einkauf-start.js (lokal zuerst, dann Server) */
+/* Einkaufsliste, Einstellungen der Einkaufsliste, Aufträge, Wochenplan und Erfahrungen: kommen aus einkauf-start.js (lokal zuerst, dann Server) */
 window.ekStart=e=>{
   ek=e;
   e.einkauf.abo(st=>{ items=st.eintraege.map(e.alsItem); setCfg(st.cfg); if(view==="zuo") renderZuo();
     renderShop(); window.Rezepte?.shopChanged?.(); orders.shop=true; runOrders() });
   e.auftraege(list=>{ orders.list=[...list]; runOrders() });
+  e.plan.abo(st=>{ applySnap(st.tage.map(e.tagAusZeile)); exps=st.erfahrungen.map(e.erfahrungAusZeile); if(view==="exp") renderExp() });
 };
 
 {
@@ -1817,15 +1821,11 @@ window.ekStart=e=>{
   const status=t=>{const el=$("#days"); if(!days.length) el.innerHTML=`<div class="state"><strong>Plan wird geladen …</strong>${esc(t)}</div>`};
   const use=n=>window.backend?.use?window.backend.use(n):Promise.resolve(null);
   status(window.backend?.use?"Anmeldung …":"Die Verbindung zu Supabase fehlt (backend.js nicht geladen).");
-  let gotDays=false,t0=0;
   /* Die Datenbank ist sofort da: Wochenplan, Einkaufsliste, Einstellungen, Erfahrungen und Rezepte erscheinen aus dem
      letzten Stand im Browser (data-merken), der frische Stand kommt nach der Anmeldung */
   db=await use("db");
   if(!db){$("#days").innerHTML=`<div class="state"><strong>Plan nicht erreichbar</strong>Bitte neu anmelden und die Seite neu laden.</div>`;$("#shop").innerHTML="";return}
-  window.backend?.ready.then(()=>{
-    status("Lade die Tage …");
-    t0=setTimeout(()=>{if(!gotDays) status("Die Datenbank antwortet nicht. Bitte Seite neu laden; hilft das nicht, Claude Bescheid geben.")},12000);
-  });
+  window.backend?.ready.then(()=>status("Lade die Tage …"));
   /* Live-Abo; lehnt die Plattform es ab (passiert nach dem Zurückkommen von einer Unterseite:
      „Invalid subscription id“), direkt laden und regelmäßig nachladen */
   const live=(q,apply,onErr)=>{
@@ -1839,16 +1839,10 @@ window.ekStart=e=>{
     });
     unsubs.push(un);
   };
-  live(db.collection("days").orderBy("date"),
-    s=>{gotDays=true;clearTimeout(t0);applySnap(s.docs.map(x=>({id:x.id,...x.data()})))},
-    err=>{clearTimeout(t0);status("Fehler beim Laden der Tage: "+(err?.code||"")+" "+(err?.message||err))});
   live(db.collection("einstellungen"),
     s=>{const doc=id=>s.docs.find(x=>x.id===id)?.data()||null;
       if(setLogos(doc("logos"))){LBK=Object.fromEntries(LABELS.map(L=>[L.k,L]));renderShop()} },
     ()=>{});
-  live(db.collection("erfahrungen"),
-    s=>{exps=s.docs.map(x=>({id:x.id,...x.data()}));if(view==="exp")renderExp()},
-    err=>{$("#exp-body").innerHTML=`<div class="state"><strong>Erfahrungen nicht geladen</strong>${esc((err?.code||"")+" "+(err?.message||err))}</div>`});
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible") refreshers.forEach(f=>f())});
   /* Schreibrecht nebenher prüfen, blockiert das Laden nicht mehr */
   const u=await use("user");
