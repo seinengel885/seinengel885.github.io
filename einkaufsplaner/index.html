@@ -893,7 +893,7 @@ function setCfg(d){
   const dk=d?.kategorien||{}, k={};
   for(const S of CHECK) k[S]=Array.isArray(dk[S])?dk[S]:[];
   const dm=d?.merk||{}, m={}; for(const S of SECTIONS) m[S]=Array.isArray(dm[S])?dm[S]:[];
-  const lbMap=o=>{ const r={}; for(const [n,ks] of Object.entries(o||{})) if(Array.isArray(ks)&&ks.length) r[n]=sortLb(ks); return r };
+  const lbMap=o=>{ const r={}; for(const [n,ks] of Object.entries(o||{})) if(Array.isArray(ks)&&ks.length) r[n]=ek?ek.ordneLogos(ks,LABELS.map(L=>L.k)):ks; return r };   /* noch nicht geladene Geschäfts-Logos bleiben erhalten */
   cfg={...leerCfg(), vorrat:Array.isArray(d?.vorrat)?d.vorrat:[], einheiten:Array.isArray(d?.einheiten)?d.einheiten:[], kategorien:k, merk:m};
   for(const S of SECTIONS){ const z=lbMap(d?.merkLb?.[S]); if(Object.keys(z).length) cfg.merkLb[S]=z }
   for(const S of CHECK){ const z=lbMap(d?.zuoLb?.[S]); if(Object.keys(z).length) cfg.zuoLb[S]=z }
@@ -1788,7 +1788,7 @@ window.Einkauf={
    was dieses Gerät selbst löschen konnte – so erledigt ihn bei zwei offenen Geräten nur eines. */
 const orders={list:[],shop:false,busy:false};
 async function runOrders(){
-  if(orders.busy||!orders.shop||!ek||!canWrite) return;
+  if(orders.busy||!orders.shop||!ek||!canWrite||navigator.onLine===false) return;   /* ohne Netz bleiben sie liegen, bis es zurück ist */
   orders.busy=true;
   try{
     for(let o;(o=orders.list.shift());){
@@ -1801,6 +1801,8 @@ async function runOrders(){
 }
 
 /* Einkaufsliste, Einstellungen der Einkaufsliste, Aufträge, Wochenplan und Erfahrungen: kommen aus einkauf-start.js (lokal zuerst, dann Server) */
+addEventListener("online",()=>runOrders());
+window.ekFehler=err=>{ const t=`<div class="state"><strong>Nicht geladen</strong>${esc(err?.message||err)}</div>`; $("#shop").innerHTML=t; if(!days.length) $("#days").innerHTML=t };
 window.ekStart=e=>{
   ek=e;
   e.einkauf.abo(st=>{ items=st.eintraege.map(e.alsItem); setCfg(st.cfg); if(view==="zuo") renderZuo();

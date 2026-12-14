@@ -6,6 +6,7 @@ import {
   alsItem,
   auftragAusfuehren,
   ladeEinkauf,
+  ordneLogos,
 } from "./einkauf.js";
 
 const Z = "2026-01-01T00:00:00Z";
@@ -264,4 +265,41 @@ test("Auftrag mit 1 gelöschten Zeile wird ausgeführt", async () => {
   expect(await auftragAusfuehren(sb, a, tun)).toBe(true);
   expect(sb.kette.eq).toHaveBeenCalledWith("id", "a1");
   expect(tun).toHaveBeenCalledWith(a);
+});
+
+test("ordneLogos: bekannte in fester Reihenfolge, noch unbekannte bleiben erhalten", () => {
+  expect(ordneLogos(["laden-x", "angebot", "bio"], ["bio", "angebot"])).toEqual(["bio", "angebot", "laden-x"]);
+});
+
+test("cfgSpeichern: doppelte Schlüssel im gewünschten Stand legen nur eine Zeile an", async () => {
+  const q = probeQuelle();
+  const ek = ladeEinkauf(q);
+  const s = /** @type {any} */ (await ersterStand(ek));
+  await ek.cfgSpeichern({ ...s.cfg, kategorien: { Vorrat: ["dose", "dose!"] }, vorrat: ["Salz", "Salz"] });
+  expect(await q.tabellen.ek_zuordnungen.liste()).toHaveLength(1);
+  expect(await q.tabellen.ek_vorrat.liste()).toHaveLength(1);
+});
+
+test("cfgSpeichern: neuerer Stand aus dem Abo während des Speicherns wird nicht überschrieben", async () => {
+  const q = probeQuelle();
+  const ek = ladeEinkauf(q);
+  /** @type {any} */
+  let stand = null;
+  const ende = ek.abo((/** @type {any} */ x) => {
+    stand = x;
+  });
+  const t = q.tabellen.ek_vorrat;
+  // Ein anderes Gerät legt „Pfeffer“ an, während dieses Gerät „Salz“ speichert.
+  const anlegen = t.anlegen.bind(t);
+  t.anlegen = async (/** @type {any} */ w) => {
+    const z = await anlegen(w);
+    await anlegen({ wort: "Pfeffer" });
+    return z;
+  };
+  await ek.cfgSpeichern({ ...stand.cfg, vorrat: ["Salz"] });
+  t.anlegen = anlegen;
+  const spion = vi.spyOn(t, "anlegen");
+  await ek.cfgSpeichern({ ...stand.cfg, vorrat: ["Salz", "Pfeffer"] });
+  ende();
+  expect(spion).not.toHaveBeenCalled();
 });

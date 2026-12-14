@@ -10,6 +10,7 @@ import {
   schluesselVorschlag,
   schluesselZuordnung,
 } from "./cfg-zeilen.js";
+export { ordneLogos } from "./cfg-zeilen.js";
 export { alsFelder, alsItem } from "./eintrag-felder.js";
 
 /** @typedef {import("../../shared/js/tabelle.js").Zeile} Zeile */
@@ -160,13 +161,10 @@ export function ladeEinkauf(quelle) {
     ];
     await Promise.all(
       teile.map(async ([n, soll, schluessel, felder]) => {
-        zeilen[n] = await abgleichen(
-          tab[n],
-          await aktuell(n),
-          soll,
-          schluessel,
-          felder,
-        );
+        const vorher = await aktuell(n);
+        const danach = await abgleichen(tab[n], vorher, soll, schluessel, felder);
+        // Kam inzwischen ein Stand aus dem Abo (enthält auch die eigenen Änderungen), gilt der.
+        if (zeilen[n] === vorher) zeilen[n] = danach;
       }),
     );
   }

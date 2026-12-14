@@ -57,12 +57,14 @@ function einmal(zeilen = [], schluessel) {
  * Fällt je Kategorie genau eine Zeile weg und kommt genau eine hinzu, ist das ein Umbenennen (eine Änderung).
  * @param {Tabelle} tab
  * @param {Zeile[]} zeilen
- * @param {{ kategorie?: string, [feld: string]: any }[]} soll
+ * @param {{ kategorie?: string, [feld: string]: any }[]} sollRoh
  * @param {(z: any) => string} schluessel
  * @param {string[]} felder verglichene Felder
  * @returns {Promise<Zeile[]>} Zeilen danach
  */
-export async function abgleichen(tab, zeilen, soll, schluessel, felder) {
+export async function abgleichen(tab, zeilen, sollRoh, schluessel, felder) {
+  // Doppelte Schlüssel im gewünschten Stand (z. B. „dose“ und „dose!“) zählen einmal, sonst lehnt der Server ab.
+  const soll = einmal(sollRoh, schluessel);
   const ist = new Map();
   const danach = new Map(zeilen.map((z) => [z.id, z]));
   /** @type {Promise<unknown>[]} */
@@ -106,3 +108,14 @@ export async function abgleichen(tab, zeilen, soll, schluessel, felder) {
 }
 const feldGleich = (/** @type {any} */ a, /** @type {any} */ b) =>
   Array.isArray(a) || Array.isArray(b) ? gleich(a, b) : a === b;
+
+/**
+ * Logos in der Reihenfolge der bekannten (`bekannt`); noch nicht geladene bleiben hinten erhalten,
+ * damit ein Speichern vor dem Laden der Geschäfte sie nicht löscht.
+ * @param {string[]} ks
+ * @param {string[]} bekannt
+ * @returns {string[]}
+ */
+export function ordneLogos(ks, bekannt) {
+  return [...bekannt.filter((k) => ks.includes(k)), ...ks.filter((k) => !bekannt.includes(k))];
+}
