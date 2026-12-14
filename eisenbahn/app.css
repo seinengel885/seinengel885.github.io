@@ -1,0 +1,129 @@
+/* Das Spiel füllt genau den Bildschirm: Kopfzeile, Spielfeld, Wagenleiste. */
+.eb-seite {
+  padding-top: max(var(--abst-2), env(safe-area-inset-top));
+  padding-inline: var(--abst-2);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+.eb-spiel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abst-2);
+  height: calc(100dvh - max(var(--abst-2), env(safe-area-inset-top)) - max(var(--abst-4), env(safe-area-inset-bottom)));
+}
+.eb-kopf {
+  display: flex;
+  align-items: center;
+  gap: var(--abst-2);
+}
+.eb-geld {
+  flex: 1;
+  font-size: var(--gr-l);
+  font-variant-numeric: tabular-nums;
+}
+.eb-schalter[aria-pressed="true"] {
+  background: var(--linie);
+}
+.eb-rahmen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.eb-rahmen canvas {
+  border-radius: var(--rad-l);
+  touch-action: none;
+}
+.eb-leiste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abst-1);
+  min-height: calc(var(--tipp) * 3 + var(--abst-6));
+}
+.eb-titel {
+  font-size: var(--gr-m);
+  min-height: calc(var(--gr-m) * 1.45);
+}
+.eb-reihe {
+  display: flex;
+  align-items: stretch;
+  height: var(--tipp);
+  padding: 0 var(--abst-1);
+  border-radius: var(--rad-s);
+  background: var(--flaeche);
+}
+.eb-reihe--gleis {
+  border-bottom: var(--streifen) dashed var(--linie);
+}
+.eb-lok,
+.eb-marke {
+  flex: none;
+  width: var(--abst-6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--gr-s);
+  font-weight: 600;
+}
+.eb-marke--an {
+  color: var(--auf-akzent);
+  background: var(--akzent);
+  border-radius: var(--rad-s);
+}
+.eb-kupplung,
+.eb-fuge {
+  flex: none;
+  width: var(--abst-5);
+}
+.eb-kupplung {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--akzent);
+  font-size: var(--gr-l);
+  cursor: pointer;
+}
+.eb-kupplung--nein {
+  color: var(--linie);
+}
+.eb-wagen,
+.eb-frei {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: calc(var(--tipp) * 1.4);
+  margin: var(--abst-1) 0;
+  border-radius: var(--rad-s);
+}
+.eb-wagen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.15;
+  font-size: calc(var(--gr-s) * 0.85);
+  background: var(--eb-farbe);
+  color: var(--eb-schrift);
+  border: var(--haken-rand) solid var(--eb-rand);
+}
+.eb-frei {
+  border: 1px dashed var(--linie);
+  margin-left: var(--abst-5);
+}
+.eb-angebote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abst-2);
+  margin-bottom: var(--abst-4);
+}
+.eb-angebot {
+  justify-content: space-between;
+  text-align: left;
+}

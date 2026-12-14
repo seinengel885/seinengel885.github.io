@@ -13,6 +13,7 @@
     "shared/js/**/*",
     "shared/types/**/*",
     "_vorlage/**/*",
+    "eisenbahn/**/*",
     "tools/pruefe-*.mjs",
     "tools/check.mjs",
     "tools/e2e-setup.mjs",

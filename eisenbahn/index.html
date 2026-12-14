@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Kleinbahn</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f8f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101613" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kleinbahn">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../shared/css/alle.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="eb-seite">
+<div class="b-sicherheitsstreifen"></div>
+<main class="eb-spiel">
+  <header class="eb-kopf">
+    <a class="b-kopf__zurueck" href="../">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" role="img"><title>Zur Startseite</title><path d="M15 6l-6 6 6 6"/></svg>
+    </a>
+    <strong id="eb-geld" class="eb-geld"></strong>
+    <button type="button" class="b-knopf b-knopf--leise eb-schalter" id="eb-pause" aria-pressed="false">Pause</button>
+    <button type="button" class="b-knopf b-knopf--leise eb-schalter" id="eb-tempo" aria-pressed="false">2×</button>
+    <button type="button" class="b-knopf" id="eb-ausbau">Ausbau</button>
+  </header>
+  <div class="eb-rahmen"><canvas id="eb-feld" aria-label="Streckenplan"></canvas></div>
+  <section id="eb-leiste" class="eb-leiste"></section>
+</main>
+<script src="../shared/version.js"></script>
+<script src="../shared/footer.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

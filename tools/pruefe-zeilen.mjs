@@ -22,7 +22,7 @@ export function pruefeZeilen(dateien, ausnahmen, grenze = 300) {
   return meldungen;
 }
 
-const BEREICHE = ["shared/js/", "shared/css/", "_vorlage/", "tools/pruefe-", ".claude/hooks/", "supabase/functions/"];
+const BEREICHE = ["shared/js/", "shared/css/", "_vorlage/", "eisenbahn/","tools/pruefe-", ".claude/hooks/", "supabase/functions/"];
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const ausnahmen = JSON.parse(readFileSync(new URL("zeilen-ausnahmen.json", import.meta.url), "utf8"));
