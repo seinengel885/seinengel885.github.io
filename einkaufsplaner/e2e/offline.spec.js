@@ -36,7 +36,11 @@ test("startet offline, nimmt einen Eintrag an und überträgt ihn mit Netz", asy
   await eingabe.press("Enter");
   await expect(liste).toContainText("Testbrot");
   expect(db.tabelle("ek_eintraege").some((z) => z.name === "Testbrot")).toBe(false);
+  const anzeige = page.locator("#ek-offline");
+  await expect(anzeige).toBeVisible();
+  await expect(anzeige).toContainText("1");
 
   await netz.offline(false);
   await expect.poll(() => db.tabelle("ek_eintraege").some((z) => z.name === "Testbrot")).toBe(true);
+  await expect(anzeige).toBeHidden();
 });

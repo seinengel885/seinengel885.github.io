@@ -1,5 +1,6 @@
 /* Start des Einkaufsplaners: Anmeldung, Daten (lokal zuerst, dann Server), Fotos und Service Worker.
    Übergibt alles dem Seitenskript in index.html (window.ekStart) und den Rezepten (window.Rezepte.start). */
+import { zeigeOffline } from "../shared/js/offline-anzeige.js";
 import { meldeServiceWorkerAn } from "../shared/js/sw-anmelden.js";
 import { client } from "../shared/js/supabase.js";
 import { alsFelder, alsItem, auftragAusfuehren, ladeEinkauf, ordneLogos } from "./daten/einkauf.js";
@@ -17,6 +18,8 @@ async function starten() {
   meldeServiceWorkerAn("sw.js");
   const quelle = oeffneEinkaufsplaner();
   const person = await quelle.anmelden();
+  // Wolke mit Zahl der wartenden Änderungen, sichtbar nur offline oder solange etwas wartet.
+  zeigeOffline(/** @type {HTMLElement} */ (document.getElementById("ek-offline")), quelle.status);
   const auftraege = quelle.tabelle("ek_auftraege");
   w.ekStart?.({
     person,

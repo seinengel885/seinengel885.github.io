@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="../shared/css/bausteine/knopf.css">
 <link rel="stylesheet" href="../shared/css/bausteine/feld.css">
 <link rel="stylesheet" href="../shared/css/bausteine/vollflaeche.css">
+<link rel="stylesheet" href="../shared/css/bausteine/offline.css">
 <link rel="stylesheet" href="app.css">
 <style>
 /* Layout: ein Küchenblock fürs Handy – sticky Kopf mit drei Reitern (Woche / Einkauf / Rezepte), darunter eine Spalte.
@@ -247,6 +248,7 @@ body.dragmode #v-week{padding-bottom:110px}
     <div class="titel">
       <a class="zurueck" href="../" hidden aria-label="Zur Projektübersicht" title="Projektübersicht"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
       <h1 id="titel">Einkaufsplaner</h1>
+      <span class="b-offline" id="ek-offline" hidden></span>
     </div>
     <div class="tabs" role="tablist">
       <button role="tab" id="t-week" aria-selected="true" aria-controls="v-week" data-nav="week">Woche</button>
