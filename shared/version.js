@@ -3,6 +3,7 @@
    Die Fußzeile zeigt „Version nr“; ein Tipp darauf klappt die letzten Änderungen auf.
    globalThis statt window: Die Service Worker laden die Datei per importScripts (Speichername je Version). */
 globalThis.SITE_VERSIONEN = [
+  { nr: 33, stand: "2026-12-14 14:09", was: "Alle Apps funktionieren auch ohne Netz und gleichen später ab; Einkaufsplaner auf eigenen Tabellen" },
   { nr: 32, stand: "2026-12-06 21:59", was: "Datums- und Zeitfelder: Wert senkrecht mittig" },
   { nr: 31, stand: "2026-12-06 21:43", was: "Neue Apps wahlweise ohne Erinnerungen; Vorlage: Erinnerungs-Knöpfe in eigenem Modul" },
   { nr: 30, stand: "2026-12-06 21:37", was: "Datums- und Zeitfelder passen auf dem iPhone ins Feld; Anleitungen für neue Apps und Datenbankänderungen; tägliche Sicherung im privaten Repo" },

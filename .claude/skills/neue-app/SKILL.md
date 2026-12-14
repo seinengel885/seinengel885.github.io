@@ -27,7 +27,7 @@ Nichts Persönliches ins Repo (Namen, Bezüge, Orte nur in der Datenbank). Im Zw
    - RLS über `private.is_allowed()`, Kommentare an Tabelle und Spalten, Verlauf eingeschaltet.
    - Keine Default-Grants in diesem Projekt: `revoke all on … from anon, authenticated, service_role;` dann `grant select, insert, update, delete on … to authenticated;`.
    - Tabellen, die `shared/js/tabelle.js` lädt: Pflicht `alter publication supabase_realtime add table public.<tabelle>;` (Muster: `supabase/migrations/20261206113929_vorlage_eintraege.sql`).
-   - Falls Erinnerungen (Muster, `app`-Kennung, `ziel_url`, `revoke execute`): `docs/wissen/push-ios.md`, Abschnitt „Neue App mit Erinnerungen“. Ohne Erinnerungen entfällt das.
+   - Falls Erinnerungen (Muster, `app`-Kennung, `ziel_url`, `revoke execute`): `push-ios.md` im App-Wissen, Abschnitt „Neue App mit Erinnerungen“. Ohne Erinnerungen entfällt das.
    - Danach Typen neu erzeugen (`shared/types/db.d.ts`).
    - `npm run check` ist erst nach diesem Schritt (Migration + Typen) wieder grün.
 6. **Typen:** Zeilen-/Einfügetypen immer aus `shared/types/db.d.ts` (`Tables<'x'>`, `TablesInsert<'x'>`), nie handgeschriebene Typedefs (sonst fehlen Spalten wie `app`).
@@ -36,5 +36,5 @@ Nichts Persönliches ins Repo (Namen, Bezüge, Orte nur in der Datenbank). Im Zw
 
 ## Regeln
 - Farben, Abstände, Radien, Schriftgrößen nur als `var(--…)`; gemeinsame Klassen `.b-…`, eigene mit dem CSS-Präfix. Höchstens 300 Zeilen je JS-/CSS-Datei, kein Inline-JS/-CSS.
-- Vor der Oberflächenarbeit `docs/wissen/README.md` lesen.
+- Vor der Oberflächenarbeit `README.md` im App-Wissen lesen: `projekte/apps/wissen/` im Repo `zentrale` (lokal `../wissen/`, in der Cloud `~/Claude/projekte/apps/wissen/`).
 - Live-Gang nur nach Rückfrage; bei Push auf `main` `shared/version.js` ergänzen.
