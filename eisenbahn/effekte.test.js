@@ -23,34 +23,36 @@ describe("Rauch", () => {
   });
 });
 
+const RICHTUNGEN = /** @type {const} */ (["+", "-"]);
+
 describe("Signale", () => {
-  it("zeigen Halt, wo der Zug auf Stopp steht, sonst Fahrt", () => {
+  it("zeigen Halt nur dort und in der Richtung, wo der Zug auf Stopp steht", () => {
     const z = neuesSpiel();
-    expect(stellung(z, "rangier")).toBe("halt");
-    expect(stellung(z, "dorf")).toBe("fahrt");
+    expect(stellung(z, "rangier", "+")).toBe("halt");
+    expect(stellung(z, "rangier", "-")).toBe("fahrt");
+    expect(stellung(z, "dorf", "+")).toBe("fahrt");
   });
 
   it("zeigen bei voller Fahrt überall Fahrt", () => {
     const z = neuesSpiel();
     schalte(z, "voll");
     tick(z, 0.05);
-    expect(stellung(z, "rangier")).toBe("fahrt");
+    expect(stellung(z, "rangier", "+")).toBe("fahrt");
   });
-});
 
-describe("Standort des Signals", () => {
-  it("ist aus beiden Richtungen vorn an der haltenden Lok", () => {
+  it("stehen je Richtung vorn an der haltenden Lok, an verschiedenen Enden", () => {
     const z = neuesSpiel();
     z.zeche = true;
     for (const ort of ORTE) {
-      for (const richtung of /** @type {const} */ (["+", "-"])) {
-        z.zug.ort = ort.id;
+      for (const richtung of RICHTUNGEN) {
         z.zug.spur = [`${ort.kante}${richtung}`];
         z.zug.w = haltAm(ort, richtung);
         const lok = lageHinten(z.zug, 0);
-        const fuss = standort(z, ort);
+        const fuss = standort(ort, richtung);
         expect(Math.hypot(fuss.x - lok.x, fuss.y - 6 - lok.y), `${ort.id}${richtung}`).toBeLessThan(25);
       }
+      const [a, b] = RICHTUNGEN.map((r) => standort(ort, r));
+      expect(Math.hypot(a.x - b.x, a.y - b.y), ort.id).toBeGreaterThan(50);
     }
   });
 });

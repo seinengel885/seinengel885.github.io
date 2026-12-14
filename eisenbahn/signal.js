@@ -1,4 +1,4 @@
-/* Formsignal hinter jedem Halt: Arm waagrecht heißt Halt, Arm schräg nach oben Fahrt. */
+/* Formsignale an beiden Bahnsteigenden, eines je Richtung: Arm waagrecht heißt Halt, Arm schräg nach oben Fahrt. */
 
 import { naechsterHalt } from "./fahren.js";
 import { LAND } from "./farben.js";
@@ -7,8 +7,14 @@ import { haltAm, ORTE, offen } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 
-/** Halt zeigt das Signal, an dem der Zug halten wird oder steht. @param {Spiel} z @param {string} ort */
-export const stellung = (z, ort) => (naechsterHalt(z)?.ort === ort ? "halt" : "fahrt");
+/**
+ * Halt zeigt das Signal der Richtung, aus der der Zug dort halten wird oder steht.
+ * @param {Spiel} z @param {string} ort @param {"+"|"-"} richtung
+ */
+export function stellung(z, ort, richtung) {
+  const halt = naechsterHalt(z);
+  return halt?.ort === ort && halt.richtung === richtung ? "halt" : "fahrt";
+}
 
 /** @param {CanvasRenderingContext2D} c @param {number} x Fuß des Masts @param {number} y @param {boolean} halt */
 function signal(c, x, y, halt) {
@@ -31,16 +37,14 @@ function signal(c, x, y, halt) {
 }
 
 /**
- * Fuß des Signals: vorn an der haltenden Lok, aus der Richtung, aus der der Zug dort halten wird.
- * @param {Spiel} z @param {import("./welt.js").Ort} ort
+ * Fuß des Signals: vorn an der Lok, die in Richtung `richtung` hält.
+ * @param {import("./welt.js").Ort} ort @param {"+"|"-"} richtung
  */
-export function standort(z, ort) {
-  const halt = naechsterHalt(z);
+export function standort(ort, richtung) {
   const erstes = ort.gleise[0];
-  const richtung = halt?.ort === ort.id ? halt.richtung : erstes;
   const p = punktAuf(`${ort.kante}${richtung}`, haltAm(ort, richtung) - 6);
-  // Neben dem Gleis gegenüber dem Stumpfgleis. Bei einem Gleis bleibt es auch aus der Gegenrichtung auf dieser
-  // Seite; am Rangierbahnhof wechselt es mit der Richtung, weil je Seite ein Stumpfgleis liegt.
+  // Neben dem Gleis gegenüber dem Stumpfgleis. Bei einem Gleis bleiben beide Signale auf dieser Seite; am
+  // Rangierbahnhof wechselt die Seite mit der Richtung, weil je Seite ein Stumpfgleis liegt.
   let seite = (ort.kante.length > 1 && erstes === "-") || ort.gleise.length > 1 ? -13 : 13;
   if (richtung !== erstes && ort.gleise.length === 1) seite = -seite;
   const weit = ort.gleise.length > 1 ? 1.3 : 1;
@@ -51,7 +55,9 @@ export function standort(z, ort) {
 export function zeichneSignale(c, z) {
   for (const ort of ORTE) {
     if (!offen(z, ort.id)) continue;
-    const { x, y } = standort(z, ort);
-    signal(c, x, y, stellung(z, ort.id) === "halt");
+    for (const richtung of /** @type {const} */ (["+", "-"])) {
+      const { x, y } = standort(ort, richtung);
+      signal(c, x, y, stellung(z, ort.id, richtung) === "halt");
+    }
   }
 }

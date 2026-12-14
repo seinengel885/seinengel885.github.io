@@ -60,9 +60,8 @@
 }
 .eb-hebel {
   display: flex;
-  align-items: flex-end;
-  width: calc(var(--tipp) * 1.5);
-  height: calc(var(--tipp) * 1.5);
+  width: calc(var(--tipp) * 2.4);
+  height: var(--tipp);
   padding: var(--abst-1);
   border: 1px solid var(--linie);
   border-radius: var(--rad-s);
@@ -70,11 +69,13 @@
   cursor: pointer;
 }
 .eb-hebel[aria-checked="true"] {
-  align-items: flex-start;
+  justify-content: flex-end;
 }
 .eb-hebel__griff {
-  width: 100%;
-  padding: var(--abst-2) 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60%;
   border-radius: var(--rad-s);
   background: var(--linie);
   font-size: var(--gr-s);
@@ -91,11 +92,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--abst-1);
-  min-height: calc(var(--tipp) * 3 + var(--abst-6));
+  min-height: calc(var(--tipp) * 3 + var(--abst-2));
 }
+/* Ortsname nur für Vorlesehilfen: Der Platz gehört dem Spielfeld, der Ort steht im Feld. */
 .eb-titel {
-  font-size: var(--gr-m);
-  min-height: calc(var(--gr-m) * 1.45);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .eb-reihe {
   display: flex;
