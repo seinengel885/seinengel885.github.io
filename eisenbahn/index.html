@@ -28,6 +28,11 @@
     <button type="button" class="b-knopf" id="eb-ausbau">Ausbau</button>
   </header>
   <div class="eb-rahmen"><canvas id="eb-feld" aria-label="Streckenplan"></canvas></div>
+  <div class="eb-steuer">
+    <button type="button" class="b-knopf b-knopf--leise eb-pfeil" id="eb-links" aria-label="Am nächsten Abzweig links" aria-pressed="false">↰</button>
+    <button type="button" class="eb-hebel" id="eb-hebel" role="switch" aria-label="Fahrhebel" aria-checked="false"><span class="eb-hebel__griff">Stopp</span></button>
+    <button type="button" class="b-knopf b-knopf--leise eb-pfeil" id="eb-rechts" aria-label="Am nächsten Abzweig rechts" aria-pressed="false">↱</button>
+  </div>
   <section id="eb-leiste" class="eb-leiste"></section>
 </main>
 <script src="../shared/version.js"></script>

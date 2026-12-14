@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { schalte } from "./fahren.js";
 import { lohn } from "./fracht.js";
 import { angebote, kaufe } from "./kauf.js";
-import { abkoppeln, ankoppeln, fahre, neuesSpiel, tick } from "./logik.js";
+import { abkoppeln, ankoppeln, neuesSpiel, tick } from "./logik.js";
 import { ladeSpiel, speichere, uebernehme } from "./speicher.js";
-import { HALT, haltepunkt, prellbock, RING, STRECKEN, WAGEN_LAENGE } from "./welt.js";
+import { HALT, prellbock, STRECKEN, WAGEN_LAENGE } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 
@@ -23,6 +24,13 @@ function still() {
   return z;
 }
 
+/** Wie `still`, aber mit leerem Gleis: Am Start passt nur Gleis 1 zur Fahrtrichtung. */
+function leer() {
+  const z = still();
+  z.gleise["rangier:0"] = [];
+  return z;
+}
+
 describe("Start", () => {
   it("steht am Rangierbahnhof mit zwei Wagen im Zug und zweien auf dem Gleis", () => {
     const z = neuesSpiel();
@@ -34,74 +42,48 @@ describe("Start", () => {
 
 describe("Abkuppeln und Ankuppeln", () => {
   it("lässt nur das Zugende auf dem Gleis stehen, ohne dass ein Wagen springt", () => {
-    const z = still();
-    expect(abkoppeln(z, 1, 1)).toBe(true);
-    expect(z.gleise["rangier:1"]).toEqual([]);
+    const z = leer();
+    expect(abkoppeln(z, 1, 0)).toBe(true);
+    expect(z.gleise["rangier:0"]).toEqual([]);
     lauf(z, 10);
     expect(typen(z, z.zug.wagen)).toBe("P");
-    expect(typen(z, z.gleise["rangier:1"])).toBe("K");
+    expect(typen(z, z.gleise["rangier:0"])).toBe("K");
     expect(z.zug.u).toBe(HALT);
     expect(z.zug.manoever).toBeNull();
   });
 
   it("holt die zuletzt abgestellten Wagen zuerst, in ihrer alten Reihenfolge", () => {
-    const z = still();
-    abkoppeln(z, 0, 1);
+    const z = leer();
+    abkoppeln(z, 0, 0);
     lauf(z, 10);
-    expect(typen(z, z.gleise["rangier:1"])).toBe("KP");
-    ankoppeln(z, 1, 2);
+    expect(typen(z, z.gleise["rangier:0"])).toBe("KP");
+    ankoppeln(z, 0, 2);
     lauf(z, 10);
     expect(typen(z, z.zug.wagen)).toBe("PK");
-    expect(z.gleise["rangier:1"]).toEqual([]);
+    expect(z.gleise["rangier:0"]).toEqual([]);
   });
 
   it("verweigert ein volles Gleis und einen zu langen Zug", () => {
     const z = still();
-    z.gleise["rangier:1"] = [];
     z.kraft = 2;
     expect(ankoppeln(z, 0, 1)).toBe(false);
     z.stufe = -2;
-    expect(abkoppeln(z, 0, 1)).toBe(false);
+    expect(abkoppeln(z, 0, 0)).toBe(false);
   });
 
   it("nimmt während des Rangierens keinen zweiten Auftrag an", () => {
-    const z = still();
-    abkoppeln(z, 1, 1);
-    expect(abkoppeln(z, 0, 1)).toBe(false);
-  });
-});
-
-describe("Fahren", () => {
-  it("fährt auf der Strecke immer vorwärts, auch wenn es weiter ist", () => {
-    const z = still();
-    z.zug.wagen = [];
-    fahre(z, "forst");
-    let weg = 0;
-    for (let i = 0; i < 1000 && z.zug.ort !== "forst"; i++) {
-      const vorher = z.zug.s;
-      tick(z, 0.05);
-      const schritt = (z.zug.s - vorher + RING) % RING;
-      expect(schritt).toBeLessThan(RING / 2);
-      weg += schritt;
-    }
-    expect(z.zug.ort).toBe("forst");
-    expect(z.zug.s).toBeCloseTo(haltepunkt("forst"));
-    expect(weg).toBeCloseTo((RING * 5) / 6);
+    const z = leer();
+    abkoppeln(z, 1, 0);
+    expect(abkoppeln(z, 0, 0)).toBe(false);
   });
 
-  it("merkt sich das Ziel, solange rangiert wird", () => {
-    const z = still();
-    abkoppeln(z, 1, 1);
-    fahre(z, "dorf");
+  it("rangiert erst zu Ende, bevor der Zug abfährt", () => {
+    const z = leer();
+    abkoppeln(z, 1, 0);
+    schalte(z, "voll");
     lauf(z, 30);
-    expect(z.zug.ort).toBe("dorf");
-    expect(typen(z, z.gleise["rangier:1"])).toBe("K");
-  });
-
-  it("fährt nicht zur Zeche, solange sie nicht angeschlossen ist", () => {
-    const z = still();
-    fahre(z, "zeche");
-    expect(z.zug.ziel).toBeNull();
+    expect(z.zug.ort).toBeNull();
+    expect(typen(z, z.gleise["rangier:0"])).toBe("K");
   });
 });
 
@@ -113,7 +95,7 @@ describe("Fracht", () => {
     const korn = z.wagen[z.zug.wagen[1]];
     expect(korn.ladung?.nach).toBe("dorf");
     expect(z.warten).toEqual([]);
-    fahre(z, "dorf");
+    z.zug.ort = "dorf";
     lauf(z, 30);
     expect(korn.ladung).toBeNull();
     expect(z.geld).toBeGreaterThan(0);
@@ -122,7 +104,7 @@ describe("Fracht", () => {
   it("lädt abgestellte Wagen weiter, während der Zug weg ist", () => {
     const z = still();
     z.warten = [{ von: "rangier", nach: "dorf", ware: "H" }];
-    fahre(z, "dorf");
+    schalte(z, "voll");
     lauf(z, 20);
     expect(z.wagen[z.gleise["rangier:0"][0]].ladung?.nach).toBe("dorf");
   });
@@ -132,13 +114,12 @@ describe("Fracht", () => {
     z.warten = [{ von: "rangier", nach: "dorf", ware: "K" }];
     const korn = z.wagen[z.zug.wagen[1]];
     lauf(z, 3);
-    fahre(z, "saege");
+    schalte(z, "voll");
     lauf(z, 1);
     expect(korn.ladung?.anteil).toBeCloseTo(0.5, 1);
     expect(z.warten).toEqual([]);
+    schalte(z, "stopp");
     z.zug.ort = "rangier";
-    z.zug.ziel = null;
-    z.zug.s = haltepunkt("rangier");
     lauf(z, 4);
     expect(korn.ladung?.anteil).toBe(1);
   });
@@ -147,7 +128,7 @@ describe("Fracht", () => {
     const z = still();
     z.warten = [{ von: "rangier", nach: "dorf", ware: "K" }];
     lauf(z, 0.2);
-    fahre(z, "dorf");
+    schalte(z, "voll");
     tick(z, 0.05);
     expect(z.wagen[z.zug.wagen[1]].ladung).toBeNull();
     expect(z.warten).toHaveLength(1);
@@ -176,12 +157,13 @@ describe("Fracht", () => {
     expect(z.geld).toBe(10);
   });
 
-  it("zahlt nach der gefahrenen Strecke, also vorwärts gemessen", () => {
+  it("zahlt nach dem Abstand der Orte, in beide Richtungen gleich", () => {
     const z = still();
-    const weit = { von: "dorf", nach: "rangier", ware: /** @type {const} */ ("K"), seit: -1000, anteil: 1 };
-    const nah = { ...weit, von: "rangier", nach: "dorf" };
-    expect(lohn(z, weit)).toBe(40);
+    const nah = { von: "rangier", nach: "stadt", ware: /** @type {const} */ ("K"), seit: -1000, anteil: 1 };
+    const weit = { ...nah, von: "dorf", nach: "forst" };
     expect(lohn(z, nah)).toBe(20);
+    expect(lohn(z, weit)).toBeGreaterThan(20);
+    expect(lohn(z, { ...weit, von: "forst", nach: "dorf" })).toBe(lohn(z, weit));
   });
 
   it("hat am Sägewerk Fahrgäste in beide Richtungen, seltener als bisher", () => {
@@ -236,8 +218,8 @@ describe("Kaufen", () => {
 
 describe("Ausbau während des Rangierens", () => {
   it("fährt nach dem Gleisausbau trotzdem genau an den Prellbock", () => {
-    const z = still();
-    abkoppeln(z, 0, 1);
+    const z = leer();
+    abkoppeln(z, 0, 0);
     z.stufe = 1;
     while (!z.zug.manoever?.zurueck) tick(z, 0.05);
     expect(z.zug.u).toBe(prellbock(z, "rangier") + 2 * WAGEN_LAENGE);

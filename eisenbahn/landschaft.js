@@ -1,15 +1,10 @@
 /* Zeichnet Orte: Gebäude, Namensschild und wartende Fracht. */
 import { LAND, WARENFARBE } from "./farben.js";
 import { groesse } from "./fracht.js";
-import { innen } from "./geometrie.js";
-import { offen } from "./logik.js";
-import { ORTE, ortNummer, weiche } from "./welt.js";
+import { ORTE, offen, ortNummer, PLATZ } from "./welt.js";
 
 /** @typedef {CanvasRenderingContext2D} Stift */
 /** @typedef {import("./welt.js").Spiel} Spiel */
-
-/** Mitte der Ortsbebauung (für Zeichnen und Antippen). @param {string} ort */
-export const ortsmitte = (ort) => innen(weiche(ort) - 24, ort === "rangier" ? 88 : 72);
 
 /** @param {Stift} c @param {number} x @param {number} y @param {number} b @param {number} h @param {string} farbe */
 function kasten(c, x, y, b, h, farbe) {
@@ -135,7 +130,7 @@ export function zeichneOrte(c, z) {
   c.textAlign = "center";
   c.textBaseline = "middle";
   for (const ort of ORTE) {
-    const { x, y } = ortsmitte(ort.id);
+    const [x, y] = PLATZ[ort.id];
     c.globalAlpha = offen(z, ort.id) ? 1 : 0.35;
     BILD[ort.id](c, x, y - 4, groesse(z, ort.id));
     c.font = "bold 11px system-ui, sans-serif";

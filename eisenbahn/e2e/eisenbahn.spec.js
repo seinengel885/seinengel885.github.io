@@ -1,18 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { neuesSpiel } from "../logik.js";
-import { haltepunkt } from "../welt.js";
+import { HALT, SW } from "../welt.js";
 
 /** @param {import("@playwright/test").Page} page @param {string} reihe */
 const wagen = (page, reihe) => page.locator(`[data-reihe="${reihe}"] .eb-wagen b`);
 /** @param {import("@playwright/test").Page} page @param {string} reihe */
 const kupplungen = (page, reihe) => page.locator(`[data-reihe="${reihe}"] button.eb-kupplung`);
-
-/** Tippt auf eine Stelle im Spielfeld (Maße wie in geometrie.js). @param {import("@playwright/test").Page} page */
-async function tippe(page, /** @type {number} */ x, /** @type {number} */ y) {
-  const r = await page.locator("#eb-feld").boundingBox();
-  if (!r) throw new Error("kein Spielfeld");
-  await page.mouse.click(r.x + (x / 340) * r.width, r.y + (y / 471.5) * r.height);
-}
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/eisenbahn/");
@@ -49,19 +42,31 @@ test("kuppelt ab und wieder an", async ({ page }) => {
   await expect(wagen(page, "zug")).toHaveText(["Gäste", "Korn"]);
 });
 
-test("fährt zum angetippten Ort und behält den Stand nach dem Neuladen", async ({ page }) => {
-  await tippe(page, 222, 368);
-  await expect(page.locator(".eb-titel")).toHaveText("Dorf", { timeout: 20_000 });
+test("fährt mit dem Hebel zum nächsten Ort und behält den Stand nach dem Neuladen", async ({ page }) => {
+  const hebel = page.getByRole("switch", { name: "Fahrhebel" });
+  await hebel.click();
+  await expect(page.locator(".eb-titel")).toHaveText("Unterwegs");
+  await hebel.click();
+  await expect(page.locator(".eb-titel")).toHaveText("Forst", { timeout: 20_000 });
   await page.waitForTimeout(2500);
   await page.reload();
-  await expect(page.locator(".eb-titel")).toHaveText("Dorf");
+  await expect(page.locator(".eb-titel")).toHaveText("Forst");
+});
+
+test("schaltet einen Richtungspfeil ein und wieder aus", async ({ page }) => {
+  const rechts = page.getByRole("button", { name: "Am nächsten Abzweig rechts" });
+  await rechts.click();
+  await expect(rechts).toHaveAttribute("aria-pressed", "true");
+  await rechts.click();
+  await expect(rechts).toHaveAttribute("aria-pressed", "false");
 });
 
 test("nimmt einen Tipp an, während ein Wagen lädt", async ({ page }) => {
   const z = neuesSpiel();
   z.flaute = true;
   z.zug.ort = "stadt";
-  z.zug.s = haltepunkt("stadt");
+  z.zug.spur = ["NW+"];
+  z.zug.w = SW + HALT;
   z.wagen[z.zug.wagen[1]].typ = "H";
   z.warten = [{ von: "stadt", nach: "dorf", ware: "H" }];
   await page.addInitScript((stand) => localStorage.setItem("kleinbahn-v1", stand), JSON.stringify(z));

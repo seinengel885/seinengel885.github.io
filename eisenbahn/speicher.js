@@ -1,5 +1,6 @@
 /* Spielstand im Browser des Geräts. */
-import { neuesSpiel } from "./logik.js";
+import { stelleEin } from "./fahren.js";
+import { neuesSpiel, startzug } from "./logik.js";
 import { STRECKEN, WAREN } from "./welt.js";
 
 const SCHLUESSEL = "kleinbahn-v1";
@@ -16,7 +17,7 @@ export function ladeSpiel() {
 }
 
 /**
- * Bringt einen Stand der ersten Fassung (Wagen mit `arbeit`, weniger Strecken) auf die heutige Form.
+ * Bringt einen Stand früherer Fassungen (Wagen mit `arbeit`, weniger Strecken, Ringgleis) auf die heutige Form.
  * @param {any} z @returns {import("./welt.js").Spiel}
  */
 export function uebernehme(z) {
@@ -30,6 +31,11 @@ export function uebernehme(z) {
       /** @type {any} */ (w).ladung = { ...a.fracht, seit: z.zeit, anteil: 1 - a.rest / dauer };
     }
     delete (/** @type {any} */ (w).arbeit);
+  }
+  // Ringgleis: Positionen gibt es nicht mehr. Die Wagen bleiben in Zug und Gleisen, der Zug startet neu.
+  if (!z.zug.spur) {
+    z.zug = startzug(z.zug.wagen);
+    stelleEin(z);
   }
   return z;
 }

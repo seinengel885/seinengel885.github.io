@@ -1,5 +1,5 @@
 /* Nachfrage, Be- und Entladen, Bezahlung. */
-import { EILZEIT, MAX_WARTEN, ORTE, ortNummer, STRECKEN, WAREN } from "./welt.js";
+import { EILZEIT, entfernung, MAX_WARTEN, STRECKEN, WAREN } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 /** @typedef {import("./welt.js").Wagen} Wagen */
@@ -9,8 +9,7 @@ export const groesse = (z, ort) => Math.min(4, 1 + Math.floor((z.geliefert[ort] 
 
 /** Lohn für eine Wagenladung. @param {Spiel} z @param {import("./welt.js").Ladung} l */
 export function lohn(z, l) {
-  // Gefahren wird nur vorwärts, also zählt der Weg in Fahrtrichtung.
-  const weg = (ortNummer(l.nach) - ortNummer(l.von) + ORTE.length) % ORTE.length;
+  const weg = entfernung(l.von, l.nach);
   const eile = z.zeit - l.seit <= EILZEIT ? 1.5 : 1;
   return Math.round((WAREN[l.ware].lohn * (1 + 0.25 * (weg - 1)) * eile) / 5) * 5;
 }

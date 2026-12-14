@@ -1,13 +1,11 @@
-/* Verdrahtung: Spielschleife, Spielfeld-Größe, Antippen, Kopfleiste, Speichern. */
+/* Verdrahtung: Spielschleife, Spielfeld-Größe, Kopfleiste, Speichern. */
 import { meldeServiceWorkerAn } from "../shared/js/sw-anmelden.js";
-import { toast } from "../shared/js/toast.js";
-import { BREITE, HOEHE, punkt } from "./geometrie.js";
-import { ortsmitte } from "./landschaft.js";
+import { BREITE, HOEHE } from "./geometrie.js";
 import { zeigeLeiste } from "./leiste.js";
-import { fahre, offen, tick } from "./logik.js";
+import { tick } from "./logik.js";
 import { oeffneAusbau } from "./menue.js";
 import { ladeSpiel, speichere } from "./speicher.js";
-import { HALT, ORTE, weiche } from "./welt.js";
+import { verbinde, zeigeSteuer } from "./steuer.js";
 import { zeichne } from "./zeichnen.js";
 
 /** @param {string} id */
@@ -36,6 +34,7 @@ function passeAn() {
 function zeige() {
   zeichne(stift, spiel, vorher / 1000);
   zeigeLeiste(leiste, spiel);
+  zeigeSteuer(spiel);
   el("eb-geld").textContent = `${spiel.geld} €`;
 }
 
@@ -53,18 +52,7 @@ function bild(jetzt) {
   requestAnimationFrame(bild);
 }
 
-feld.addEventListener("pointerdown", (e) => {
-  const r = feld.getBoundingClientRect();
-  const x = ((e.clientX - r.left) / r.width) * BREITE;
-  const y = ((e.clientY - r.top) / r.height) * HOEHE;
-  const naechste = ORTE.map((o) => {
-    const punkte = [ortsmitte(o.id), punkt(weiche(o.id) + 30), punkt(weiche(o.id) + HALT)];
-    return { id: o.id, weg: Math.min(...punkte.map((p) => Math.hypot(p.x - x, p.y - y))) };
-  }).sort((a, b) => a.weg - b.weg)[0];
-  if (naechste.weg > 55) return;
-  if (!offen(spiel, naechste.id)) toast("Die Zeche ist noch nicht angeschlossen.");
-  else fahre(spiel, naechste.id);
-});
+verbinde(() => spiel);
 
 /** @param {string} id @param {() => void} tun */
 const beiKlick = (id, tun) => el(id).addEventListener("click", tun);

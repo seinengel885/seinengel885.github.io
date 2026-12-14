@@ -1,14 +1,16 @@
 /* Spielzustand, Fahren und Kuppeln (ohne DOM).
    Am Ort liegt die Lok im Maß `u` (Abstand zur Weiche, negativ im Stumpfgleis); Wagen i folgt bei u − i·Länge.
    Gekuppelt wird nur am Zugende: Der Zug schiebt ins Stumpfgleis, gibt ab oder holt und fährt zurück. */
-import { arbeite, gibZurueck, neueNachfrage } from "./fracht.js";
-import { HALT, haltepunkt, ORTE, plaetze, prellbock, RING, STRECKEN, WAGEN_LAENGE, weiche } from "./welt.js";
+import { fahreWeiter, stelleEin } from "./fahren.js";
+import { arbeite, neueNachfrage } from "./fracht.js";
+import { HALT, ORTE, plaetze, prellbock, STRECKEN, SW, WAGEN_LAENGE } from "./welt.js";
+
+export { offen } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 /** @typedef {import("./welt.js").Ware} Ware */
 
 export const RANGIERTEMPO = 70;
-const FAHRTEMPO = 55;
 
 /** Legt einen neuen Wagen an und gibt seine Id zurück. @param {Spiel} z @param {Ware} typ */
 export function neuerWagen(z, typ) {
@@ -17,11 +19,23 @@ export function neuerWagen(z, typ) {
   return id;
 }
 
+/** Zug, der am Rangierbahnhof steht. @param {number[]} wagen @returns {import("./welt.js").Zug} */
+export const startzug = (wagen) => ({
+  wagen,
+  spur: ["N+"],
+  w: SW + HALT,
+  u: HALT,
+  ort: "rangier",
+  fahrt: "stopp",
+  pfeil: null,
+  manoever: null,
+});
+
 /** @returns {Spiel} */
 export function neuesSpiel() {
   /** @type {Spiel} */
   const z = {
-    zug: { wagen: [], s: haltepunkt("rangier"), u: HALT, ort: "rangier", ziel: null, manoever: null },
+    zug: startzug([]),
     wagen: {},
     gleise: {},
     warten: [
@@ -39,19 +53,11 @@ export function neuesSpiel() {
     stufe: 0,
     zeche: false,
   };
-  for (const ort of ORTE) for (let i = 0; i < ort.gleise; i++) z.gleise[`${ort.id}:${i}`] = [];
+  for (const ort of ORTE) for (let i = 0; i < ort.gleise.length; i++) z.gleise[`${ort.id}:${i}`] = [];
   z.zug.wagen = [neuerWagen(z, "P"), neuerWagen(z, "K")];
   z.gleise["rangier:0"] = [neuerWagen(z, "H"), neuerWagen(z, "P")];
+  stelleEin(z);
   return z;
-}
-
-/** Ist der Ort befahrbar? @param {Spiel} z @param {string} ort */
-export const offen = (z, ort) => ort !== "zeche" || z.zeche;
-
-/** @param {Spiel} z @param {string} ziel */
-export function fahre(z, ziel) {
-  if (!offen(z, ziel) || (ziel === z.zug.ort && !z.zug.manoever)) return;
-  z.zug.ziel = ziel;
 }
 
 /**
@@ -59,12 +65,18 @@ export function fahre(z, ziel) {
  * @param {Spiel} z @param {"ab"|"an"} art @param {number} gleis @param {number} anzahl
  */
 function rangiere(z, art, gleis, anzahl) {
+  z.zug.u = HALT;
   z.zug.manoever = { art, gleis, anzahl, zurueck: false };
-  z.zug.ziel = null;
 }
 
 /** Darf jetzt am Ort rangiert werden? @param {Spiel} z */
 const bereit = (z) => z.zug.ort !== null && !z.zug.manoever;
+
+/** Steht der Zug so am Ort, dass dieses Gleis hinter ihm abzweigt? @param {Spiel} z @param {number} gleis */
+export function richtungPasst(z, gleis) {
+  const ort = ORTE.find((o) => o.id === z.zug.ort);
+  return !!ort && z.zug.spur[z.zug.spur.length - 1] === `${ort.kante}${ort.gleise[gleis]}`;
+}
 
 /**
  * Stellt die Wagen ab Zugposition `ab` (0 = direkt hinter der Lok) ins Stumpfgleis.
@@ -72,7 +84,7 @@ const bereit = (z) => z.zug.ort !== null && !z.zug.manoever;
  */
 export function abkoppeln(z, ab, gleis) {
   const anzahl = z.zug.wagen.length - ab;
-  if (!bereit(z) || anzahl <= 0) return false;
+  if (!bereit(z) || !richtungPasst(z, gleis) || anzahl <= 0) return false;
   const ort = /** @type {string} */ (z.zug.ort);
   const liegen = z.gleise[`${ort}:${gleis}`];
   if (!liegen || liegen.length + anzahl > plaetze(z, ort)) return false;
@@ -85,7 +97,7 @@ export function abkoppeln(z, ab, gleis) {
  * @param {Spiel} z @param {number} gleis @param {number} anzahl
  */
 export function ankoppeln(z, gleis, anzahl) {
-  if (!bereit(z)) return false;
+  if (!bereit(z) || !richtungPasst(z, gleis)) return false;
   const liegen = z.gleise[`${z.zug.ort}:${gleis}`];
   if (!liegen || anzahl <= 0 || anzahl > liegen.length || z.zug.wagen.length + anzahl > z.kraft) return false;
   rangiere(z, "an", gleis, anzahl);
@@ -104,7 +116,7 @@ function schiebe(z, dt) {
   // Vor bringt das Zugende genau an die Wagen im Gleis bzw. an den Prellbock.
   const ziel = m.zurueck ? HALT : prellbock(z, ort) + (liegen.length + zug.wagen.length) * WAGEN_LAENGE;
   zug.u = naeher(zug.u, ziel, RANGIERTEMPO * dt);
-  zug.s = weiche(ort) + zug.u;
+  zug.w = SW + zug.u;
   if (zug.u !== ziel) return;
   if (m.zurueck) {
     zug.manoever = null;
@@ -118,26 +130,6 @@ function schiebe(z, dt) {
   m.zurueck = true;
 }
 
-/** @param {Spiel} z @param {number} dt */
-function fahreWeiter(z, dt) {
-  const { zug } = z;
-  if (!zug.ziel) return;
-  if (zug.ort) for (const id of zug.wagen) gibZurueck(z, z.wagen[id]);
-  zug.ort = null;
-  // Auf der Strecke nur vorwärts: Der Zug wendet nie und schiebt nur beim Rangieren.
-  let rest = (((haltepunkt(zug.ziel) - zug.s) % RING) + RING) % RING;
-  if (rest > RING - 1e-6) rest = 0;
-  const schritt = FAHRTEMPO * (1 + 0.25 * z.tempo) * dt;
-  if (rest > schritt) {
-    zug.s = (zug.s + schritt) % RING;
-    return;
-  }
-  zug.ort = zug.ziel;
-  zug.ziel = null;
-  zug.s = haltepunkt(zug.ort);
-  zug.u = HALT;
-}
-
 /** @param {Spiel} z @param {number} dt Sekunden */
 export function tick(z, dt) {
   z.zeit += dt;
@@ -145,7 +137,7 @@ export function tick(z, dt) {
   if (z.zug.manoever) schiebe(z, dt);
   else fahreWeiter(z, dt);
   for (const ort of ORTE) {
-    for (let i = 0; i < ort.gleise; i++) {
+    for (let i = 0; i < ort.gleise.length; i++) {
       for (const id of z.gleise[`${ort.id}:${i}`]) arbeite(z, z.wagen[id], ort.id, dt);
     }
   }

@@ -37,6 +37,56 @@
   border-radius: var(--rad-l);
   touch-action: none;
 }
+/* Fahrpult: Pfeil, Hebel, Pfeil. */
+.eb-steuer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--abst-4);
+}
+.eb-pfeil {
+  width: calc(var(--tipp) * 1.6);
+  height: var(--tipp);
+  border: 1px solid var(--linie);
+  background: var(--flaeche);
+  font-size: calc(var(--gr-l) * 1.3);
+}
+.eb-pfeil[aria-pressed="true"] {
+  background: var(--akzent);
+  color: var(--auf-akzent);
+}
+.eb-pfeil:disabled {
+  opacity: 0.3;
+}
+.eb-hebel {
+  display: flex;
+  align-items: flex-end;
+  width: calc(var(--tipp) * 1.5);
+  height: calc(var(--tipp) * 1.5);
+  padding: var(--abst-1);
+  border: 1px solid var(--linie);
+  border-radius: var(--rad-s);
+  background: var(--flaeche);
+  cursor: pointer;
+}
+.eb-hebel[aria-checked="true"] {
+  align-items: flex-start;
+}
+.eb-hebel__griff {
+  width: 100%;
+  padding: var(--abst-2) 0;
+  border-radius: var(--rad-s);
+  background: var(--linie);
+  font-size: var(--gr-s);
+  font-weight: 600;
+}
+.eb-hebel[aria-checked="true"] .eb-hebel__griff {
+  background: var(--akzent);
+  color: var(--auf-akzent);
+}
+.eb-reihe--falsch {
+  opacity: 0.55;
+}
 .eb-leiste {
   display: flex;
   flex-direction: column;

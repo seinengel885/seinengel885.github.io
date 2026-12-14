@@ -3,16 +3,15 @@
 import { h } from "../shared/js/dom.js";
 import { toast } from "../shared/js/toast.js";
 import { WARENFARBE } from "./farben.js";
-import { abkoppeln, ankoppeln } from "./logik.js";
+import { abkoppeln, ankoppeln, richtungPasst } from "./logik.js";
 import { ORTE, plaetze, WAREN } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 
 const SCHERE = "✂";
 const KUPPELN = "⛓";
+const FALSCH = "Dieses Gleis zweigt in die andere Richtung ab.";
 
-/** @param {string} id */
-const ortName = (id) => ORTE.find((o) => o.id === id)?.name ?? id;
 /** @param {string} id */
 const ortKurz = (id) => ORTE.find((o) => o.id === id)?.kurz ?? id;
 
@@ -72,14 +71,15 @@ function zugReihe(z, fertig) {
   const { zug } = z;
   const ort = zug.manoever ? null : zug.ort;
   const liegen = ort ? z.gleise[`${ort}:${wahl}`].length : 0;
+  const falsch = !!ort && !richtungPasst(z, wahl);
   return h(
     "div",
     { class: "eb-reihe", "data-reihe": "zug" },
     h("span", { class: "eb-lok" }, "Lok"),
     ...zug.wagen.flatMap((id, i) => {
-      const passt = !!ort && liegen + zug.wagen.length - i <= plaetze(z, ort);
+      const passt = !!ort && !falsch && liegen + zug.wagen.length - i <= plaetze(z, ort);
       const knopf = ort
-        ? kupplung(SCHERE, "Ab hier abkuppeln", passt, "Auf dem Gleis ist nicht genug Platz.", () => {
+        ? kupplung(SCHERE, "Ab hier abkuppeln", passt, falsch ? FALSCH : "Auf dem Gleis ist nicht genug Platz.", () => {
             abkoppeln(z, i, wahl);
             fertig();
           })
@@ -105,21 +105,31 @@ function gleisReihe(z, ort, g, anzahl, fertig) {
     });
   }
   const frei = Math.max(0, plaetze(z, ort) - ids.length);
+  const falsch = !z.zug.manoever && !richtungPasst(z, g);
   // Rechts ist der Prellbock: Die Reihe füllt sich von rechts, die Kupplung rechts vom Wagen holt ihn
   // samt allen links davon.
   const wagen = ids.map((id, i) => {
     // Während des Rangierens nimmt die Lok nichts an.
     if (z.zug.manoever) return [kachel(z, id), h("span", { class: "eb-fuge" })];
-    const passt = z.zug.wagen.length + ids.length - i <= z.kraft;
-    const knopf = kupplung(KUPPELN, "Ab hier ankuppeln", passt, `Die Lok zieht nur ${z.kraft} Wagen.`, () => {
-      ankoppeln(z, g, ids.length - i);
-      fertig();
-    });
+    const passt = !falsch && z.zug.wagen.length + ids.length - i <= z.kraft;
+    const knopf = kupplung(
+      KUPPELN,
+      "Ab hier ankuppeln",
+      passt,
+      falsch ? FALSCH : `Die Lok zieht nur ${z.kraft} Wagen.`,
+      () => {
+        ankoppeln(z, g, ids.length - i);
+        fertig();
+      },
+    );
     return [kachel(z, id), knopf];
   });
   return h(
     "div",
-    { class: "eb-reihe eb-reihe--gleis", "data-reihe": `gleis${g}` },
+    {
+      class: falsch ? "eb-reihe eb-reihe--gleis eb-reihe--falsch" : "eb-reihe eb-reihe--gleis",
+      "data-reihe": `gleis${g}`,
+    },
     marke,
     h("span", { class: "eb-rest" }),
     ...Array.from({ length: frei }, () => h("span", { class: "eb-frei" })),
@@ -135,11 +145,14 @@ function stand(z) {
     ...ORTE.filter((o) => o.id === zug.ort).flatMap((o) => [0, 1].map((g) => z.gleise[`${o.id}:${g}`] ?? [])),
   ];
   const wagen = reihen.map((ids) => ids.map((id) => `${id}${z.wagen[id].ladung?.nach ?? "-"}`).join());
-  return JSON.stringify([zug.ort, zug.ziel, !!zug.manoever, z.kraft, z.stufe, wahl, wagen]);
+  return JSON.stringify([zug.ort, zug.ort && zug.spur.at(-1), !!zug.manoever, z.kraft, z.stufe, wahl, wagen]);
 }
 
 /** @param {HTMLElement} ziel @param {Spiel} z */
 export function zeigeLeiste(ziel, z) {
+  // Am Ort ist das Gleis gewählt, das zur Fahrtrichtung passt.
+  const passend = ORTE.find((o) => o.id === z.zug.ort)?.gleise.findIndex((_, g) => richtungPasst(z, g)) ?? -1;
+  if (passend >= 0 && !z.zug.manoever) wahl = passend;
   const jetzt = stand(z);
   if (ziel.dataset.stand === jetzt) {
     // Nur die Schrift nachführen: Ein Neubau würde einen Tipp mitten im Druck schlucken.
@@ -153,12 +166,12 @@ export function zeigeLeiste(ziel, z) {
   ziel.dataset.stand = jetzt;
   const { zug } = z;
   const ort = ORTE.find((o) => o.id === zug.ort);
-  if (!ort || wahl >= ort.gleise) wahl = 0;
+  if (!ort || wahl >= ort.gleise.length) wahl = 0;
   const neu = () => zeigeLeiste(ziel, z);
-  const titel = zug.ziel ? `→ ${ortName(zug.ziel)}` : ort ? ort.name : "";
+  const titel = ort ? ort.name : "Unterwegs";
   ziel.replaceChildren(
     h("h2", { class: "eb-titel" }, titel),
     zugReihe(z, neu),
-    ...(ort ? Array.from({ length: ort.gleise }, (_, g) => gleisReihe(z, ort.id, g, ort.gleise, neu)) : []),
+    ...(ort ? ort.gleise.map((_, g) => gleisReihe(z, ort.id, g, ort.gleise.length, neu)) : []),
   );
 }

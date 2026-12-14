@@ -1,11 +1,11 @@
 /* Zeichnet das Spielfeld: Wiese, Gleise, Orte und Fahrzeuge. */
 import { LAND, WARENFARBE } from "./farben.js";
-import { BREITE, fahrzeug, HOEHE, innen, punkt } from "./geometrie.js";
+import { BREITE, fahrzeug, HOEHE, lageHinten, punktAuf } from "./geometrie.js";
 import { zeichneOrte } from "./landschaft.js";
-import { offen } from "./logik.js";
+import { abzweige, KANTENNAMEN, laenge, verbinder } from "./netz.js";
 import { neuerRauch, zeichneRauch } from "./rauch.js";
 import { zeichneSignale } from "./signal.js";
-import { HALT, ORTE, prellbock, RING, WAGEN_LAENGE, weiche } from "./welt.js";
+import { HALT, ORTE, offen, prellbock, SW, WAGEN_LAENGE } from "./welt.js";
 
 const rauch = neuerRauch();
 
@@ -41,21 +41,39 @@ function schienen(c, strecken) {
   }
 }
 
+/** Punkte alle paar Einheiten entlang eines Stücks. @param {string} stueck */
+function verlauf(stueck) {
+  const l = laenge(stueck);
+  return [...Array.from({ length: Math.ceil(l / 4) }, (_, i) => punktAuf(stueck, i * 4)), punktAuf(stueck, l)];
+}
+
+/** Alle Kanten und jeder Verbinder einmal. */
+function netz() {
+  return KANTENNAMEN.flatMap((name) => [
+    verlauf(`${name}+`),
+    ...[`${name}+`, `${name}-`].flatMap((k) =>
+      Object.values(abzweige(k))
+        .filter((n) => name < n.slice(0, -1))
+        .map((n) => verlauf(verbinder(k, n))),
+    ),
+  ]);
+}
+
 /** @param {Stift} c @param {Spiel} z */
 function gleise(c, z) {
-  const strecken = [Array.from({ length: RING / 4 + 1 }, (_, i) => punkt(i * 4))];
+  const strecken = netz();
   /** @type {Punkt[]} */
   const enden = [];
   for (const ort of ORTE) {
     if (!offen(z, ort.id)) continue;
     const ende = prellbock(z, ort.id) - 9;
-    for (let g = 0; g < ort.gleise; g++) {
+    ort.gleise.forEach((_, g) => {
       const punkte = [];
       for (let u = 0; u > ende; u -= 2) punkte.push(fahrzeug(ort.id, u, g));
       punkte.push(fahrzeug(ort.id, ende, g));
       strecken.push(punkte);
       enden.push(fahrzeug(ort.id, ende, g));
-    }
+    });
   }
   schienen(c, strecken);
   for (const p of enden) {
@@ -64,18 +82,21 @@ function gleise(c, z) {
       c.fillRect(-2, -6, 4, 12);
     });
   }
-  for (const ort of ORTE) {
-    if (!offen(z, ort.id)) continue;
-    // Bahnsteig außen neben dem Halt.
-    c.strokeStyle = LAND.bahnsteig;
-    c.lineWidth = 6;
-    c.beginPath();
-    for (let u = 30; u <= HALT + 8; u += 5) {
-      const p = innen(weiche(ort.id) + u, -10);
-      c.lineTo(p.x, p.y);
-    }
-    c.stroke();
+  for (const ort of ORTE) if (offen(z, ort.id)) bahnsteig(c, ort);
+}
+
+/** Bahnsteig am Halt, gegenüber dem (ersten) Stumpfgleis. @param {Stift} c @param {import("./welt.js").Ort} ort */
+function bahnsteig(c, ort) {
+  const richtung = ort.gleise[0];
+  const seite = ort.kante.length > 1 && richtung === "-" ? -10 : 10;
+  c.strokeStyle = LAND.bahnsteig;
+  c.lineWidth = 6;
+  c.beginPath();
+  for (let w = SW + 24; w <= SW + HALT + 6; w += 4) {
+    const p = punktAuf(`${ort.kante}${richtung}`, w);
+    c.lineTo(p.x + p.dy * seite, p.y - p.dx * seite);
   }
+  c.stroke();
 }
 
 /** Zeichnet in Gleisrichtung um den Punkt. @param {Stift} c @param {Punkt} p @param {() => void} malen */
@@ -131,7 +152,7 @@ export function zeichne(c, z, zeit) {
   gleise(c, z);
   zeichneOrte(c, z);
   for (const ort of ORTE) {
-    for (let g = 0; g < ort.gleise; g++) {
+    for (let g = 0; g < ort.gleise.length; g++) {
       z.gleise[`${ort.id}:${g}`].forEach((id, i) => {
         wagen(c, z, id, fahrzeug(ort.id, prellbock(z, ort.id) + i * WAGEN_LAENGE, g));
       });
@@ -142,7 +163,7 @@ export function zeichne(c, z, zeit) {
   const lage = (i) =>
     zug.manoever && zug.ort
       ? fahrzeug(zug.ort, zug.u - i * WAGEN_LAENGE, zug.manoever.gleis)
-      : punkt(zug.s - i * WAGEN_LAENGE);
+      : lageHinten(zug, i * WAGEN_LAENGE);
   zug.wagen.forEach((id, i) => {
     wagen(c, z, id, lage(i + 1));
   });

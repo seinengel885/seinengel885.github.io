@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fahre, neuesSpiel, tick } from "./logik.js";
+import { schalte } from "./fahren.js";
+import { neuesSpiel, tick } from "./logik.js";
 import { neuerRauch } from "./rauch.js";
 import { stellung } from "./signal.js";
 
@@ -21,18 +22,16 @@ describe("Rauch", () => {
 });
 
 describe("Signale", () => {
-  it("zeigen am Ziel Halt und überall sonst Fahrt", () => {
+  it("zeigen Halt, wo der Zug auf Stopp steht, sonst Fahrt", () => {
     const z = neuesSpiel();
-    fahre(z, "dorf");
-    expect(stellung(z, "dorf")).toBe("halt");
-    expect(stellung(z, "rangier")).toBe("fahrt");
-    expect(stellung(z, "stadt")).toBe("fahrt");
-  });
-
-  it("bleiben auf Halt, wo der Zug steht", () => {
-    const z = neuesSpiel();
-    tick(z, 0.05);
     expect(stellung(z, "rangier")).toBe("halt");
     expect(stellung(z, "dorf")).toBe("fahrt");
+  });
+
+  it("zeigen bei voller Fahrt überall Fahrt", () => {
+    const z = neuesSpiel();
+    schalte(z, "voll");
+    tick(z, 0.05);
+    expect(stellung(z, "rangier")).toBe("fahrt");
   });
 });
