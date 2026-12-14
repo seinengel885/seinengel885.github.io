@@ -1,5 +1,7 @@
 # Kleinbahn: Gleisnetz mit Kreuz, Hebel und Richtungspfeilen
 
+**Gültig ist `eisenbahn/CLAUDE.md`:** Die Gleise verlaufen frei, das Stellpult liegt im Spielfeld; die Rechteckform unten gilt nicht mehr.
+
 ## Ziel
 Das Netz wird ein hochkantes Rechteck mit einem Kreuz darin (vier Felder). Gelenkt wird mit Hebel und Pfeilen statt durch Antippen eines Ziels.
 

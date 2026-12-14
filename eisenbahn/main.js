@@ -4,6 +4,7 @@ import { BREITE, HOEHE } from "./geometrie.js";
 import { zeigeLeiste } from "./leiste.js";
 import { tick } from "./logik.js";
 import { oeffneAusbau } from "./menue.js";
+import { PULT } from "./netz.js";
 import { ladeSpiel, speichere } from "./speicher.js";
 import { verbinde, zeigeSteuer } from "./steuer.js";
 import { zeichne } from "./zeichnen.js";
@@ -27,6 +28,9 @@ function passeAn() {
   feld.style.height = `${HOEHE * mass}px`;
   feld.width = Math.round(BREITE * mass * devicePixelRatio);
   feld.height = Math.round(HOEHE * mass * devicePixelRatio);
+  const pult = /** @type {HTMLElement} */ (feld.nextElementSibling);
+  pult.style.width = `${(BREITE - PULT.x) * mass}px`;
+  pult.style.height = `${(HOEHE - PULT.y) * mass}px`;
   stift.setTransform(feld.width / BREITE, 0, 0, feld.height / HOEHE, 0, 0);
 }
 

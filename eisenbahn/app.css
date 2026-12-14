@@ -43,13 +43,11 @@
 .eb-brett canvas {
   display: block;
 }
-/* Stellpult in der gleisfreien Ecke (PULT in netz.js): Pfeil, Hebel, Pfeil. */
+/* Stellpult in der gleisfreien Ecke (Größe setzt main.js aus PULT): Pfeil, Hebel, Pfeil. */
 .eb-steuer {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 44.5%;
-  height: 25.5%;
   display: flex;
   justify-content: flex-end;
   align-items: center;
