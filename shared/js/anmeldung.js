@@ -143,22 +143,28 @@ function zeigeAnmeldung(sb, meldung) {
 
 /**
  * Der Anzeigename steht in `allowed_users` (jede Person sieht nur ihre Zeile) und wird für offline gemerkt.
+ * Ist er schon gemerkt, wartet der Start nicht auf den Server (ohne Netz versucht supabase-js mehrere Sekunden);
+ * der frische Name ersetzt den gemerkten im Hintergrund.
  * @param {any} sb
  * @param {string} email
  * @returns {Promise<string>}
  */
 async function namenHolen(sb, email) {
-  let name = "";
+  /** @type {string} */
+  let gemerkt = "";
   try {
-    name = (await sb.from("allowed_users").select("name").maybeSingle()).data?.name || "";
-    if (name) localStorage.setItem("haus-name", name);
-    else name = localStorage.getItem("haus-name") || "";
-  } catch {
+    gemerkt = localStorage.getItem("haus-name") || "";
+  } catch {}
+  const frisch = (async () => {
     try {
-      name = localStorage.getItem("haus-name") || "";
-    } catch {}
-  }
-  return name || String(email || "").split("@")[0];
+      const name = (await sb.from("allowed_users").select("name").maybeSingle()).data?.name || "";
+      if (name) localStorage.setItem("haus-name", name);
+      return name;
+    } catch {
+      return "";
+    }
+  })();
+  return gemerkt || (await frisch) || String(email || "").split("@")[0];
 }
 
 /**

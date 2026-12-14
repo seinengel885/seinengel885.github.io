@@ -82,6 +82,19 @@ test("offline ohne frisches token: gespeicherte Person gilt als angemeldet, kein
   expect(document.querySelector("#anmeldung")).toBeNull();
 });
 
+test("gemerkter Name: Anmeldung wartet nicht auf den Server (langsames Netz), Name wird im Hintergrund erneuert", async () => {
+  localStorage.setItem("haus-name", "Probe-Alt");
+  sb.auth.getSession = async () => ({ data: { session: SITZUNG }, error: null });
+  /** @type {(v: any) => void} */
+  let antworten = () => {};
+  sb.from = () => ({ select: () => ({ maybeSingle: () => new Promise((ok) => (antworten = ok)) }) });
+  const person = await anmelden();
+  expect(person.name).toBe("Probe-Alt");
+  antworten({ data: { name: "Probe-Neu" } });
+  await warte();
+  expect(localStorage.getItem("haus-name")).toBe("Probe-Neu");
+});
+
 test("Fehler ohne Netzbezug: auch mit gespeicherter Sitzung erscheint die Maske", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   localStorage.setItem("haus-auth", JSON.stringify(SITZUNG));
