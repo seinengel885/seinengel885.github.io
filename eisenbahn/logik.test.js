@@ -4,7 +4,7 @@ import { lohn } from "./fracht.js";
 import { angebote, kaufe } from "./kauf.js";
 import { abkoppeln, ankoppeln, neuesSpiel, tick } from "./logik.js";
 import { ladeSpiel, speichere, uebernehme } from "./speicher.js";
-import { HALT, prellbock, STRECKEN, WAGEN_LAENGE } from "./welt.js";
+import { entfernung, HALT, prellbock, STRECKEN, WAGEN_LAENGE } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 
@@ -136,9 +136,9 @@ describe("Fracht", () => {
 
   it("leert beim Entladen den Stand und zahlt anteilig", () => {
     const z = still();
-    z.zug.ort = "dorf";
+    z.zug.ort = "saege";
     const korn = z.wagen[z.zug.wagen[1]];
-    korn.ladung = { von: "stadt", nach: "dorf", ware: "K", seit: -1000, anteil: 1 };
+    korn.ladung = { von: "stadt", nach: "saege", ware: "K", seit: -1000, anteil: 1 };
     lauf(z, 3);
     expect(korn.ladung?.anteil).toBeCloseTo(0.5, 1);
     expect(z.geld).toBe(10);
@@ -149,9 +149,9 @@ describe("Fracht", () => {
 
   it("zahlt für einen halb geladenen Wagen nur die Hälfte", () => {
     const z = still();
-    z.zug.ort = "dorf";
+    z.zug.ort = "saege";
     const korn = z.wagen[z.zug.wagen[1]];
-    korn.ladung = { von: "stadt", nach: "dorf", ware: "K", seit: -1000, anteil: 0.5 };
+    korn.ladung = { von: "stadt", nach: "saege", ware: "K", seit: -1000, anteil: 0.5 };
     lauf(z, 4);
     expect(korn.ladung).toBeNull();
     expect(z.geld).toBe(10);
@@ -164,6 +164,10 @@ describe("Fracht", () => {
     expect(lohn(z, nah)).toBe(20);
     expect(lohn(z, weit)).toBeGreaterThan(20);
     expect(lohn(z, { ...weit, von: "forst", nach: "dorf" })).toBe(lohn(z, weit));
+  });
+
+  it("zählt das Dorf unten rechts als weit von der Stadt, das Sägewerk oben rechts als nah", () => {
+    expect(entfernung("stadt", "dorf")).toBeGreaterThan(entfernung("stadt", "saege"));
   });
 
   it("hat am Sägewerk Fahrgäste in beide Richtungen, seltener als bisher", () => {

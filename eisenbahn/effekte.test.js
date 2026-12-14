@@ -40,7 +40,7 @@ describe("Signale", () => {
     expect(stellung(z, "rangier", "+")).toBe("fahrt");
   });
 
-  it("stehen je Richtung vorn an der haltenden Lok, an verschiedenen Enden", () => {
+  it("stehen je Richtung rechts vom Gleis, vorn an der haltenden Lok, an verschiedenen Enden", () => {
     const z = neuesSpiel();
     z.zeche = true;
     for (const ort of ORTE) {
@@ -50,6 +50,9 @@ describe("Signale", () => {
         const lok = lageHinten(z.zug, 0);
         const fuss = standort(ort, richtung);
         expect(Math.hypot(fuss.x - lok.x, fuss.y - 6 - lok.y), `${ort.id}${richtung}`).toBeLessThan(25);
+        // Bildschirm: y wächst nach unten, ein positives Kreuzprodukt ist rechts von der Fahrtrichtung.
+        const quer = lok.dx * (fuss.y - 6 - lok.y) - lok.dy * (fuss.x - lok.x);
+        expect(quer, `${ort.id}${richtung} rechts`).toBeGreaterThan(8);
       }
       const [a, b] = RICHTUNGEN.map((r) => standort(ort, r));
       expect(Math.hypot(a.x - b.x, a.y - b.y), ort.id).toBeGreaterThan(50);

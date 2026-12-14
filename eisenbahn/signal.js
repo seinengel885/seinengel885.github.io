@@ -16,13 +16,17 @@ export function stellung(z, ort, richtung) {
   return halt?.ort === ort && halt.richtung === richtung ? "halt" : "fahrt";
 }
 
-/** @param {CanvasRenderingContext2D} c @param {number} x Fuß des Masts @param {number} y @param {boolean} halt */
-function signal(c, x, y, halt) {
+/**
+ * @param {CanvasRenderingContext2D} c @param {number} x Fuß des Masts @param {number} y @param {boolean} halt
+ * @param {number} arm 1 zeigt nach rechts, -1 nach links: immer vom Gleis weg
+ */
+function signal(c, x, y, halt, arm) {
   c.fillStyle = LAND.lokDach;
   c.fillRect(x - 3, y - 1, 6, 2);
   c.fillRect(x - 1, y - 16, 2, 16);
   c.save();
   c.translate(x, y - 14);
+  c.scale(arm, 1);
   c.rotate(halt ? 0 : -Math.PI / 4);
   c.fillStyle = LAND.signalArm;
   c.fillRect(0, -2, 11, 4);
@@ -37,18 +41,13 @@ function signal(c, x, y, halt) {
 }
 
 /**
- * Fuß des Signals: vorn an der Lok, die in Richtung `richtung` hält.
+ * Fuß des Signals: in Fahrtrichtung rechts vom Gleis, vorn an der Lok, die in Richtung `richtung` hält.
  * @param {import("./welt.js").Ort} ort @param {"+"|"-"} richtung
  */
 export function standort(ort, richtung) {
-  const erstes = ort.gleise[0];
   const p = punktAuf(`${ort.kante}${richtung}`, haltAm(ort, richtung) - 6);
-  // Neben dem Gleis gegenüber dem Stumpfgleis. Bei einem Gleis bleiben beide Signale auf dieser Seite; am
-  // Rangierbahnhof wechselt die Seite mit der Richtung, weil je Seite ein Stumpfgleis liegt.
-  let seite = (ort.kante.length > 1 && erstes === "-") || ort.gleise.length > 1 ? -13 : 13;
-  if (richtung !== erstes && ort.gleise.length === 1) seite = -seite;
-  const weit = ort.gleise.length > 1 ? 1.3 : 1;
-  return { x: p.x + p.dy * seite * weit, y: p.y - p.dx * seite * weit + 6 };
+  const x = p.x - p.dy * 13;
+  return { x, y: p.y + p.dx * 13 + 6, arm: x < p.x ? -1 : 1 };
 }
 
 /** @param {CanvasRenderingContext2D} c @param {Spiel} z */
@@ -56,8 +55,8 @@ export function zeichneSignale(c, z) {
   for (const ort of ORTE) {
     if (!offen(z, ort.id)) continue;
     for (const richtung of /** @type {const} */ (["+", "-"])) {
-      const { x, y } = standort(ort, richtung);
-      signal(c, x, y, stellung(z, ort.id, richtung) === "halt");
+      const { x, y, arm } = standort(ort, richtung);
+      signal(c, x, y, stellung(z, ort.id, richtung) === "halt", arm);
     }
   }
 }

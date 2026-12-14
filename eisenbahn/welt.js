@@ -46,9 +46,9 @@ export const ORTE = /** @type {Ort[]} */ ([
   { id: "stadt", kurz: "Stadt", name: "Stadt", kante: "NW", gleise: ["+"] },
   { id: "forst", kurz: "Forst", name: "Forst", kante: "SW", gleise: ["-"] },
   { id: "rangier", kurz: "Rangier", name: "Rangierbahnhof", kante: "N", gleise: ["+", "-"] },
-  { id: "dorf", kurz: "Dorf", name: "Dorf", kante: "NO", gleise: ["+"] },
+  { id: "dorf", kurz: "Dorf", name: "Dorf", kante: "SO", gleise: ["+"] },
   { id: "zeche", kurz: "Zeche", name: "Zeche", kante: "S", gleise: ["-"] },
-  { id: "saege", kurz: "Säge", name: "Sägewerk", kante: "SO", gleise: ["+"] },
+  { id: "saege", kurz: "Säge", name: "Sägewerk", kante: "NO", gleise: ["+"] },
 ]);
 
 /** @type {Record<Ware, { name: string, kurz: string, lohn: number, dauer: number }>} */
@@ -95,9 +95,9 @@ export const PLATZ = /** @type {Record<string, [number, number]>} */ ({
   stadt: [80, 78],
   forst: [80, 428],
   rangier: [108, 196],
-  dorf: [258, 86],
-  zeche: [122, 480],
-  saege: [256, 452],
+  dorf: [247, 452],
+  zeche: [110, 480],
+  saege: [258, 86],
 });
 
 /** Maß für die Bezahlung, getrennt von der Zeichnung: Ein verschobenes Bild ändert keinen Lohn. */
@@ -105,9 +105,9 @@ const LAGE = /** @type {Record<string, [number, number]>} */ ({
   stadt: [80, 78],
   forst: [80, 428],
   rangier: [108, 196],
-  dorf: [258, 86],
+  dorf: [256, 452],
   zeche: [122, 480],
-  saege: [256, 452],
+  saege: [258, 86],
 });
 
 /** Abstand zweier Orte in Stufen von 1 (nah) bis 4. @param {string} a @param {string} b */

@@ -9,7 +9,7 @@ Handyspiel im Hochformat, ohne Anmeldung und Datenbank; der Spielstand liegt im 
 - Auf der Strecke fährt der Zug nur vorwärts, geschoben wird nur beim Rangieren.
 - Wagen behalten ihren Ladestand; nachgeladen wird nur am Herkunftsort, entladen anteilig bezahlt. Unter 10 % geht die Fracht bei der Abfahrt zurück.
 - Am nächsten Halt zeigt das Signal Halt, alle anderen Fahrt.
-- Orte liegen direkt an ihrem Bahnsteig.
+- Orte liegen direkt an ihrem Bahnsteig. Signale stehen in Fahrtrichtung rechts.
 - Abstellgleise stehen in der Leiste mit dem Prellbock rechts.
 - Gesteuert wird mit Hebel (Stopp: Halt am nächsten Ort) und Richtungspfeilen für den nächsten Knoten, ohne Zielwahl und Wegsuche. Warum: der Spieler gibt den Weg vor.
 - Abstellgleise zweigen je in eine feste Fahrtrichtung ab; Rangieren nur, wenn der Zug so steht.
