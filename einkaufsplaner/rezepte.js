@@ -12,9 +12,9 @@ const state = (title, text) => `<div class="state"><strong>${esc(title)}</strong
 
 /* ---------- Daten ----------
    Rezepte sind Inhalte und liegen in Supabase (Tabellen ek_rezepte, ek_zutaten), nicht im Repo; dazu Fotos, Herzen,
-   Merkmale und Regeln. Alles kommt über daten/rezepte.js (lokal zuerst, dann Server); start() ruft einkauf-start.js auf.
+   Merkmale und Regeln. Alles kommt über daten/rezepte.js (lokal zuerst, dann Server); start() ruft main.js auf.
    Ein Rezept hat eine uuid (id) und einen lesbaren Namen (slug) für Links wie #rezept-<slug>. */
-let rz = null, bereit; const rzBereit = new Promise(r => bereit = r);
+let rz = null, fotos = null, bereit; const rzBereit = new Promise(r => bereit = r);
 const cache = new Map();
 const sorted = () => [...cache.values()].sort((a,b) => a.name.localeCompare(b.name, "de"));
 const loadIndex = () => rzBereit.then(sorted);
@@ -38,11 +38,17 @@ async function neuerStand(st){
   if($("filters")) $("filters").innerHTML = filterKnoepfe();
   if(!$("v-list").hidden && $("cards")) drawCards();
   showHerzen();
-  await window.backend?.prefetchBlobs([...own.values()].map(b => b.asset)).catch(() => {});
+  await fotos?.vorladen([...own.values()].map(b => b.asset)).catch(() => {});
   showBilder();
 }
 /* weiter: bekommt jeden Stand zuerst (index.html übernimmt daraus die Logos) */
-function start(r, weiter){ rz = r; r.abo(st => { weiter?.(st); neuerStand(st).catch(e => console.error(e)) }) }
+/* person: angemeldete Person (eigenes Herz); f: Fotospeicher (daten/fotos.js) */
+function start(r, weiter, {person, fotos: f} = {}){
+  rz = r; fotos = f || null; meinKonto = person?.id || null;
+  assets = fotos?.kannHochladen ? {upload: fotos.hochladen, delete: fotos.loeschen} : null;
+  r.abo(st => { weiter?.(st); neuerStand(st).catch(e => console.error(e)) });
+  if(recipe && !$("v-detail").hidden) ctlRefresh();
+}
 
 /* ---------- Fotos ----------
    Alle Rezeptfotos liegen im privaten Bildspeicher; die Tabelle ek_bilder ordnet zu: rezept_id → asset, quelle, Fokus.
@@ -51,9 +57,8 @@ function start(r, weiter){ rz = r; r.abo(st => { weiter?.(st); neuerStand(st).ca
    bei 80 % Qualität über 150 KB, wird es einmal mit 70 % gespeichert (28.10.). */
 const BILD_W = 720, BILD_Q = [0.8, 0.7], BILD_MAX = 150 * 1024;
 const own = new Map();   /* rezept-id → {asset, quelle, fokus?} */
-const blobSrc = a => window.backend?.blobUrl(a) || "";   /* Fotos liegen im privaten Supabase-Speicher */
+const blobSrc = a => fotos?.url(a) || "";   /* Fotos liegen im privaten Supabase-Speicher */
 const bildOf = r => own.has(r.id) ? blobSrc(own.get(r.id).asset) : "";
-const use = n => window.backend?.use ? window.backend.use(n) : Promise.resolve(null);
 let assets = null, busy = false;
 const CAM = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
 const PEN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
@@ -186,10 +191,6 @@ document.addEventListener("change", e => {
 });
 
 /* Das Hochladen-Symbol erscheint nur, wenn der Bildspeicher erreichbar ist */
-use("assets").then(a => {
-  assets = a;
-  if(recipe && !$("v-detail").hidden) ctlRefresh();
-});
 
 /* ---------- Art, Mahlzeit, Merkmale und Herzen (7.11.) ----------
    Statt freier Tags trägt jedes Rezept feste Felder: art (vegetarisch / fleisch = Fleisch oder Fisch / flexibel = mit oder
@@ -221,7 +222,6 @@ function merkmale(r, lang){
   MERKMALE.filter(m => r[m.feld]).forEach(m => out.push(lang ? `<span class="tag">${esc(m.sym)} ${esc(m.name)}</span>` : `<span class="sym" title="${esc(m.name)}">${esc(m.sym)}</span>`));
   return out.join("");
 }
-use("user").then(u => { meinKonto = u?.id || null; showHerzen(); });
 /* Herzen an allen sichtbaren Stellen neu setzen; filtert die Liste nach Herzen, wird sie neu gezeichnet */
 function showHerzen(){
   document.querySelectorAll("[data-herz]").forEach(el => {
@@ -480,7 +480,7 @@ function render(r, id){
   ${r.quelle ? `<p class="src">${link(esc(r.quelle))}</p>` : ""}`;
   /* Originale (z. B. ein handgeschriebenes Rezept) liegen im privaten Fotospeicher wie die Rezeptfotos; antippen öffnet sie groß */
   const orig = [...main.querySelectorAll("img[data-asset]")];
-  if(orig.length) window.backend?.prefetchBlobs(orig.map(i => i.dataset.asset)).then(() => orig.forEach(i => { i.src = i.parentNode.href = blobSrc(i.dataset.asset); })).catch(() => {});
+  if(orig.length) fotos?.vorladen(orig.map(i => i.dataset.asset)).then(() => orig.forEach(i => { i.src = i.parentNode.href = blobSrc(i.dataset.asset); })).catch(() => {});
 
   /* Sprungleiste klebt unter der Kopfleiste; der kleine Titel steht von Anfang an darin (29.10.) */
   const off = topBar().offsetHeight;

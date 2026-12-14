@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Fehlende Icons und Manifest: vorschau.mjs kopiert sie absichtlich nicht.
+// Schriften von außen sind im Test nicht erreichbar.
 const ERWARTET = /icons\/|manifest|fonts\.g/i;
 
 test("Einkaufsliste zeigt Beispielartikel und nimmt einen neuen an", async ({ page }) => {

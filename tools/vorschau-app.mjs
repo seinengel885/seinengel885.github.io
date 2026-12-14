@@ -80,7 +80,7 @@ export function pruefeZiel(wurzel, quelle, ziel) {
  * @returns {string}
  */
 export function schreibeUmTiefe(text, tiefe) {
-  return text.replaceAll(`${"../".repeat(tiefe + 1)}shared/`, `${"../".repeat(tiefe)}shared/`);
+  return text.replaceAll(`${"../".repeat(tiefe + 1)}shared/`, `${"../".repeat(tiefe) || "./"}shared/`);
 }
 
 /** @param {string} ziel @param {string} ordner */

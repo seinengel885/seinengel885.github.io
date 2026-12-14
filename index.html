@@ -33,6 +33,10 @@ a.card b{display:block;font-size:1.05rem}
 a.card span{color:var(--muted);font-size:.9rem}
 a.card svg{color:var(--muted);flex:none}
 </style>
+<link rel="stylesheet" href="shared/css/tokens.css">
+<link rel="stylesheet" href="shared/css/bausteine/knopf.css">
+<link rel="stylesheet" href="shared/css/bausteine/feld.css">
+<link rel="stylesheet" href="shared/css/bausteine/vollflaeche.css">
 </head>
 <body>
 <main id="apps" hidden>
@@ -46,16 +50,8 @@ a.card svg{color:var(--muted);flex:none}
 </main>
 <script src="shared/vendor/supabase-js-2.117.3.js"></script>
 <script src="shared/config.js"></script>
-<script src="shared/backend.js" data-app="start"></script>
 <script src="shared/version.js"></script>
 <script src="shared/footer.js"></script>
-<script>
-/* Projekte erst nach der Anmeldung zeigen */
-backend.named.then(n => document.getElementById("who").textContent = "Angemeldet: " + n);
-backend.ready.then(() => {
-  document.getElementById("out").onclick = () => backend.signOut();
-  document.getElementById("apps").hidden = false;
-});
-</script>
+<script type="module" src="start.js"></script>
 </body>
 </html>

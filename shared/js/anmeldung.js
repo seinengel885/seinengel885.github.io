@@ -190,7 +190,7 @@ export async function anmelden() {
   const sb = client();
   /** @type {(() => void)[]} */
   const entferner = [];
-  // Wie in backend.js: Abmeldung (anderer Tab, Ablauf der Sitzung) lädt die Seite neu.
+  // Abmeldung (anderer Tab, Ablauf der Sitzung) lädt die Seite neu.
   sb.auth.onAuthStateChange((/** @type {string} */ ereignis) => {
     if (ereignis === "SIGNED_OUT") location.reload();
   });

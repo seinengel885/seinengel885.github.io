@@ -2,6 +2,10 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../shared/css/tokens.css">
+<link rel="stylesheet" href="../shared/css/bausteine/knopf.css">
+<link rel="stylesheet" href="../shared/css/bausteine/feld.css">
+<link rel="stylesheet" href="../shared/css/bausteine/vollflaeche.css">
 <link rel="stylesheet" href="app.css">
 <style>
 /* Layout: ein Küchenblock fürs Handy – sticky Kopf mit drei Reitern (Woche / Einkauf / Rezepte), darunter eine Spalte.
@@ -316,17 +320,16 @@ body.dragmode #v-week{padding-bottom:110px}
 
 <script src="../shared/vendor/supabase-js-2.117.3.js"></script>
 <script src="../shared/config.js"></script>
-<script src="../shared/backend.js" data-app="einkaufsplan" data-merken=""></script>
 <script src="../shared/version.js"></script>
 <script src="../shared/footer.js"></script>
 <script src="rezepte.js"></script>
 <script src="labels.js"></script>
-<script type="module" src="einkauf-start.js"></script>
+<script type="module" src="main.js"></script>
 <script>
 const VERDICT = {gut:"Gut", ok:"Okay", nein:"Nicht nochmal"};
 const SECTIONS = ["Gemüse & Obst","Vorrat","Kühlregal","Tiefkühl","Drogerie","Sonstiges"];   /* Drogerie seit 1.11. nach Tiefkühl */   /* Gewürze und Konserven sind seit 29.10. „Vorrat“ */   /* Fleisch & Fisch gehört seit 26.10. ins Kühlregal */
-let db = null, canWrite = true;
-/* Einkaufsliste: Zeilen-Tabellen über einkauf-start.js (window.ekStart, unten); bis dahin null */
+let canWrite = true;
+/* Daten über main.js (window.ekStart, unten); bis dahin null */
 let ek = null;
 const ekFehlt=()=>Promise.reject(new Error("Einkaufsliste noch nicht geladen"));
 const shopSet=(id,body)=>ek?ek.einkauf.eintrag.anlegen(ek.alsFelder({...body,id})):ekFehlt();
@@ -1799,7 +1802,7 @@ async function runOrders(){
   }finally{orders.busy=false}
 }
 
-/* Einkaufsliste, Einstellungen der Einkaufsliste, Aufträge, Wochenplan und Erfahrungen: kommen aus einkauf-start.js (lokal zuerst, dann Server) */
+/* Einkaufsliste, Einstellungen der Einkaufsliste, Aufträge, Wochenplan und Erfahrungen: kommen aus main.js (lokal zuerst, dann Server) */
 addEventListener("online",()=>runOrders());
 window.ekFehler=err=>{ const t=`<div class="state"><strong>Nicht geladen</strong>${esc(err?.message||err)}</div>`; $("#shop").innerHTML=t; if(!days.length) $("#days").innerHTML=t };
 window.ekStart=e=>{
@@ -1809,7 +1812,7 @@ window.ekStart=e=>{
   e.auftraege(list=>{ orders.list=[...list]; runOrders() });
   window.Rezepte?.start(e.rezepte,st=>{
     const liste=st.logos.map(l=>({k:l.kuerzel,n:l.name,c:l.farbe,logo:l.svg,w:l.woerter}));
-    if(setLogos({liste,defs:st.logoDefs})){LBK=Object.fromEntries(LABELS.map(L=>[L.k,L]));renderShop()} });
+    if(setLogos({liste,defs:st.logoDefs})){LBK=Object.fromEntries(LABELS.map(L=>[L.k,L]));renderShop()} },{person:e.person,fotos:e.fotos});
   e.plan.abo(st=>{ applySnap(st.tage.map(e.tagAusZeile)); exps=st.erfahrungen.map(e.erfahrungAusZeile); if(view==="exp") renderExp() });
 };
 
@@ -1820,19 +1823,8 @@ window.ekStart=e=>{
   try{ history.replaceState({v:p[0], a:p[1], o:origin}, "", hashFor(p[0], p[1])) }catch(e){}
 }
 
-(async()=>{
-  /* Ladezustand mit Zwischenschritten: zeigt, woran es hängt, falls nichts kommt */
-  const status=t=>{const el=$("#days"); if(!days.length) el.innerHTML=`<div class="state"><strong>Plan wird geladen …</strong>${esc(t)}</div>`};
-  const use=n=>window.backend?.use?window.backend.use(n):Promise.resolve(null);
-  status(window.backend?.use?"Anmeldung …":"Die Verbindung zu Supabase fehlt (backend.js nicht geladen).");
-  /* Daten kommen über einkauf-start.js (window.ekStart); hier nur Anmeldung und Schreibrecht über backend.js */
-  db=await use("db");
-  if(!db){$("#days").innerHTML=`<div class="state"><strong>Plan nicht erreichbar</strong>Bitte neu anmelden und die Seite neu laden.</div>`;return}
-  window.backend?.ready.then(()=>status("Lade die Tage …"));
-  /* Schreibrecht nebenher prüfen, blockiert das Laden nicht mehr */
-  const u=await use("user");
-  if(u){try{const w=await u.can("data.write"); if(w===false){canWrite=false;renderDays();renderShop()}}catch(e){}}
-})();
+/* Bis der erste Stand da ist (die Anmeldung läuft in main.js) */
+if(!days.length) $("#days").innerHTML=`<div class="state"><strong>Plan wird geladen …</strong></div>`;
 </script>
 
 

@@ -6,9 +6,9 @@ Kleine Web-Apps auf GitHub Pages, Daten und Anmeldung über Supabase. Kein Build
 - `shared/css/`: `tokens.css` (einzige Quelle für Farben, Abstände, Radien, Schriften, hell/dunkel), `basis.css`, `bausteine/*.css` (Klassen `.b-…`).
 - `shared/js/`: ES-Module, je Datei eine Aufgabe: `quelle.js` (Datenzugriff), `tabelle.js` (Tabellen mit Live-Abo), `anmeldung.js`, `sheet.js`, `toast.js`, `push.js`.
 - `_vorlage/`: Vorlage-App (Präfix in `app.json`); neue Apps entstehen als Kopie (Skill `neue-app`).
-- `einkaufsplaner/` mit `shared/backend.js`, `shared/demo-backend.js`: Altbestand mit eigener Regel-Datei.
+- `einkaufsplaner/`: nutzt `shared/js` (Datenschicht in `daten/`), Oberfläche teils Altbestand; eigene Regel-Datei.
 - `supabase/migrations/`, `supabase/functions/send-push/`: Struktur und Push-Versand.
-- `tools/`: Prüfungen (`check.mjs`, `pruefe-*`), Vorschau (`vorschau.mjs`, `vorschau-app.mjs`).
+- `tools/`: Prüfungen (`check.mjs`, `pruefe-*`), Vorschau (`vorschau-app.mjs`).
 
 ## Datenfluss
 UI (`main.js`, DOM-Module) → `quelle.js` → `tabelle.js` → Supabase (echt) oder Demo-Daten (Vorschau, E2E; gleiche Schnittstelle, kein Netz).

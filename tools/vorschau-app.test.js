@@ -66,7 +66,7 @@ describe("pruefeZiel mit echten Ordnern", () => {
 
 describe("schreibeUmTiefe", () => {
   it("kürzt ../shared/ je nach Tiefe des Unterordners", () => {
-    expect(schreibeUmTiefe('import "../shared/js/a.js"', 0)).toBe('import "shared/js/a.js"');
+    expect(schreibeUmTiefe('import "../shared/js/a.js"', 0)).toBe('import "./shared/js/a.js"');
     expect(schreibeUmTiefe('import "../../shared/js/a.js"', 1)).toBe('import "../shared/js/a.js"');
     expect(schreibeUmTiefe("url(../../../shared/x.png)", 2)).toBe("url(../../shared/x.png)");
   });
