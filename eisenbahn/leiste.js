@@ -19,14 +19,34 @@ const ortKurz = (id) => ORTE.find((o) => o.id === id)?.kurz ?? id;
 /** Gewähltes Gleis zum Abstellen (nur bei Orten mit zweien). */
 let wahl = 0;
 
+/**
+ * Ladestand eines angefangenen Wagens in Zehnerschritten, sonst `null`.
+ * @param {import("./welt.js").Wagen} w
+ */
+function fuellstand(w) {
+  if (!w.ladung || w.ladung.anteil >= 1) return null;
+  return Math.min(90, Math.max(10, Math.round(w.ladung.anteil * 10) * 10));
+}
+
+/** @param {import("./welt.js").Wagen} w */
+function zielText(w) {
+  if (!w.ladung) return "leer";
+  const teil = fuellstand(w);
+  return teil === null ? ortKurz(w.ladung.nach) : `${ortKurz(w.ladung.nach)} ${teil}%`;
+}
+
 /** @param {Spiel} z @param {number} id */
 function kachel(z, id) {
   const w = z.wagen[id];
   const farbe = WARENFARBE[w.typ];
-  const ziel = w.arbeit ? "…" : w.ladung ? ortKurz(w.ladung.nach) : "leer";
+  const ziel = zielText(w);
   const el = h(
     "span",
-    { class: w.ladung ? "eb-wagen" : "eb-wagen eb-wagen--leer", title: `${WAREN[w.typ].name}: ${ziel}` },
+    {
+      class: w.ladung ? "eb-wagen" : "eb-wagen eb-wagen--leer",
+      title: `${WAREN[w.typ].name}: ${ziel}`,
+      "data-wagen": id,
+    },
     h("b", {}, WAREN[w.typ].kurz),
     h("small", {}, ziel),
   );
@@ -85,21 +105,25 @@ function gleisReihe(z, ort, g, anzahl, fertig) {
     });
   }
   const frei = Math.max(0, plaetze(z, ort) - ids.length);
+  // Rechts ist der Prellbock: Die Reihe füllt sich von rechts, die Kupplung rechts vom Wagen holt ihn
+  // samt allen links davon.
+  const wagen = ids.map((id, i) => {
+    // Während des Rangierens nimmt die Lok nichts an.
+    if (z.zug.manoever) return [kachel(z, id), h("span", { class: "eb-fuge" })];
+    const passt = z.zug.wagen.length + ids.length - i <= z.kraft;
+    const knopf = kupplung(KUPPELN, "Ab hier ankuppeln", passt, `Die Lok zieht nur ${z.kraft} Wagen.`, () => {
+      ankoppeln(z, g, ids.length - i);
+      fertig();
+    });
+    return [kachel(z, id), knopf];
+  });
   return h(
     "div",
     { class: "eb-reihe eb-reihe--gleis", "data-reihe": `gleis${g}` },
     marke,
-    ...ids.flatMap((id, i) => {
-      // Während des Rangierens nimmt die Lok nichts an.
-      if (z.zug.manoever) return [h("span", { class: "eb-fuge" }), kachel(z, id)];
-      const passt = z.zug.wagen.length + ids.length - i <= z.kraft;
-      const knopf = kupplung(KUPPELN, "Ab hier ankuppeln", passt, `Die Lok zieht nur ${z.kraft} Wagen.`, () => {
-        ankoppeln(z, g, ids.length - i);
-        fertig();
-      });
-      return [knopf, kachel(z, id)];
-    }),
+    h("span", { class: "eb-rest" }),
     ...Array.from({ length: frei }, () => h("span", { class: "eb-frei" })),
+    ...wagen.reverse().flat(),
   );
 }
 
@@ -110,16 +134,22 @@ function stand(z) {
     zug.wagen,
     ...ORTE.filter((o) => o.id === zug.ort).flatMap((o) => [0, 1].map((g) => z.gleise[`${o.id}:${g}`] ?? [])),
   ];
-  const wagen = reihen.map((ids) =>
-    ids.map((id) => `${id}${z.wagen[id].ladung?.nach ?? "-"}${z.wagen[id].arbeit ? "*" : ""}`).join(),
-  );
+  const wagen = reihen.map((ids) => ids.map((id) => `${id}${z.wagen[id].ladung?.nach ?? "-"}`).join());
   return JSON.stringify([zug.ort, zug.ziel, !!zug.manoever, z.kraft, z.stufe, wahl, wagen]);
 }
 
 /** @param {HTMLElement} ziel @param {Spiel} z */
 export function zeigeLeiste(ziel, z) {
   const jetzt = stand(z);
-  if (ziel.dataset.stand === jetzt) return;
+  if (ziel.dataset.stand === jetzt) {
+    // Nur die Schrift nachführen: Ein Neubau würde einen Tipp mitten im Druck schlucken.
+    for (const el of /** @type {NodeListOf<HTMLElement>} */ (ziel.querySelectorAll("[data-wagen]"))) {
+      const text = zielText(z.wagen[Number(el.dataset.wagen)]);
+      const klein = /** @type {HTMLElement} */ (el.querySelector("small"));
+      if (klein.textContent !== text) klein.textContent = text;
+    }
+    return;
+  }
   ziel.dataset.stand = jetzt;
   const { zug } = z;
   const ort = ORTE.find((o) => o.id === zug.ort);

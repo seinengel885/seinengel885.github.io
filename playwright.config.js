@@ -1,10 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Windows kennt kein python3, und der Testserver lehnt dort parallele Anfragen ab
+const windows = process.platform === "win32";
+
 export default defineConfig({
   testMatch: "**/*.spec.js",
   globalSetup: "./tools/e2e-setup.mjs",
+  workers: windows ? 1 : undefined,
   webServer: {
-    command: "python3 -m http.server 4173",
+    command: `${windows ? "python" : "python3"} -m http.server 4173`,
     url: "http://localhost:4173",
     reuseExistingServer: true,
     stdout: "ignore",

@@ -1,15 +1,44 @@
 /* Spielstand im Browser des Geräts. */
 import { neuesSpiel } from "./logik.js";
+import { STRECKEN, WAREN } from "./welt.js";
 
 const SCHLUESSEL = "kleinbahn-v1";
 
-/** @returns {import("./welt.js").Spiel} */
+/** Ohne nutzbaren Speicher (gesperrt, privates Fenster) läuft das Spiel ohne Merken. @returns {import("./welt.js").Spiel} */
 export function ladeSpiel() {
-  const text = localStorage.getItem(SCHLUESSEL);
-  return text ? JSON.parse(text) : neuesSpiel();
+  try {
+    const text = localStorage.getItem(SCHLUESSEL);
+    if (text) return uebernehme(JSON.parse(text));
+  } catch (fehler) {
+    console.warn("Spielstand nicht lesbar:", fehler);
+  }
+  return neuesSpiel();
+}
+
+/**
+ * Bringt einen Stand der ersten Fassung (Wagen mit `arbeit`, weniger Strecken) auf die heutige Form.
+ * @param {any} z @returns {import("./welt.js").Spiel}
+ */
+export function uebernehme(z) {
+  while (z.takt.length < STRECKEN.length) z.takt.push(STRECKEN[z.takt.length].takt);
+  for (const w of Object.values(z.wagen)) {
+    const a = /** @type {any} */ (w).arbeit;
+    const ladung = /** @type {any} */ (w).ladung;
+    if (ladung) ladung.anteil ??= 1;
+    else if (a?.fracht) {
+      const dauer = WAREN[/** @type {import("./welt.js").Ware} */ (a.fracht.ware)].dauer;
+      /** @type {any} */ (w).ladung = { ...a.fracht, seit: z.zeit, anteil: 1 - a.rest / dauer };
+    }
+    delete (/** @type {any} */ (w).arbeit);
+  }
+  return z;
 }
 
 /** @param {import("./welt.js").Spiel} z */
 export function speichere(z) {
-  localStorage.setItem(SCHLUESSEL, JSON.stringify(z));
+  try {
+    localStorage.setItem(SCHLUESSEL, JSON.stringify(z));
+  } catch {
+    // Speicher gesperrt oder voll: weiterspielen ohne Merken.
+  }
 }

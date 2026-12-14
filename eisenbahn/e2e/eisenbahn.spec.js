@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { neuesSpiel } from "../logik.js";
+import { haltepunkt } from "../welt.js";
 
 /** @param {import("@playwright/test").Page} page @param {string} reihe */
 const wagen = (page, reihe) => page.locator(`[data-reihe="${reihe}"] .eb-wagen b`);
@@ -38,8 +40,12 @@ test("kuppelt ab und wieder an", async ({ page }) => {
   await kupplungen(page, "zug").nth(1).click();
   await expect(wagen(page, "zug")).toHaveText(["Gäste"]);
   await expect(wagen(page, "gleis1")).toHaveCount(0);
-  await expect(wagen(page, "gleis0")).toHaveText(["Holz", "Gäste", "Korn"]);
-  await kupplungen(page, "gleis0").nth(2).click();
+  // Der Prellbock ist rechts: Das Gleis füllt sich von rechts nach links.
+  await expect(wagen(page, "gleis0")).toHaveText(["Korn", "Gäste", "Holz"]);
+  const holz = await wagen(page, "gleis0").last().boundingBox();
+  const reihe = await page.locator('[data-reihe="gleis0"]').boundingBox();
+  expect((reihe?.x ?? 0) + (reihe?.width ?? 0) - (holz?.x ?? 0)).toBeLessThan(110);
+  await kupplungen(page, "gleis0").first().click();
   await expect(wagen(page, "zug")).toHaveText(["Gäste", "Korn"]);
 });
 
@@ -49,4 +55,19 @@ test("fährt zum angetippten Ort und behält den Stand nach dem Neuladen", async
   await page.waitForTimeout(2500);
   await page.reload();
   await expect(page.locator(".eb-titel")).toHaveText("Dorf");
+});
+
+test("nimmt einen Tipp an, während ein Wagen lädt", async ({ page }) => {
+  const z = neuesSpiel();
+  z.flaute = true;
+  z.zug.ort = "stadt";
+  z.zug.s = haltepunkt("stadt");
+  z.wagen[z.zug.wagen[1]].typ = "H";
+  z.warten = [{ von: "stadt", nach: "dorf", ware: "H" }];
+  await page.addInitScript((stand) => localStorage.setItem("kleinbahn-v1", stand), JSON.stringify(z));
+  await page.reload();
+  await expect(page.locator('[data-reihe="zug"] .eb-wagen small').nth(1)).toHaveText(/Dorf \d0%/);
+  // Langer Druck: Der Ladestand springt währenddessen weiter.
+  await kupplungen(page, "zug").nth(1).click({ delay: 1600 });
+  await expect(wagen(page, "zug")).toHaveText(["Gäste"]);
 });

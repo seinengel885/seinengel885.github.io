@@ -1,7 +1,7 @@
 /* Spielzustand, Fahren und Kuppeln (ohne DOM).
    Am Ort liegt die Lok im Maß `u` (Abstand zur Weiche, negativ im Stumpfgleis); Wagen i folgt bei u − i·Länge.
    Gekuppelt wird nur am Zugende: Der Zug schiebt ins Stumpfgleis, gibt ab oder holt und fährt zurück. */
-import { arbeite, brichAb, neueNachfrage } from "./fracht.js";
+import { arbeite, gibZurueck, neueNachfrage } from "./fracht.js";
 import { HALT, haltepunkt, ORTE, plaetze, prellbock, RING, STRECKEN, WAGEN_LAENGE, weiche } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
@@ -13,7 +13,7 @@ const FAHRTEMPO = 55;
 /** Legt einen neuen Wagen an und gibt seine Id zurück. @param {Spiel} z @param {Ware} typ */
 export function neuerWagen(z, typ) {
   const id = Math.max(0, ...Object.keys(z.wagen).map(Number)) + 1;
-  z.wagen[id] = { id, typ, ladung: null, arbeit: null };
+  z.wagen[id] = { id, typ, ladung: null };
   return id;
 }
 
@@ -59,7 +59,6 @@ export function fahre(z, ziel) {
  * @param {Spiel} z @param {"ab"|"an"} art @param {number} gleis @param {number} anzahl
  */
 function rangiere(z, art, gleis, anzahl) {
-  for (const id of z.zug.wagen) brichAb(z, z.wagen[id]);
   z.zug.manoever = { art, gleis, anzahl, zurueck: false };
   z.zug.ziel = null;
 }
@@ -123,13 +122,14 @@ function schiebe(z, dt) {
 function fahreWeiter(z, dt) {
   const { zug } = z;
   if (!zug.ziel) return;
-  if (zug.ort) for (const id of zug.wagen) brichAb(z, z.wagen[id]);
+  if (zug.ort) for (const id of zug.wagen) gibZurueck(z, z.wagen[id]);
   zug.ort = null;
-  // Kürzerer Weg auf dem Ring: positiv zieht die Lok, negativ schiebt sie.
-  const rest = ((((haltepunkt(zug.ziel) - zug.s) % RING) + RING * 1.5) % RING) - RING / 2;
+  // Auf der Strecke nur vorwärts: Der Zug wendet nie und schiebt nur beim Rangieren.
+  let rest = (((haltepunkt(zug.ziel) - zug.s) % RING) + RING) % RING;
+  if (rest > RING - 1e-6) rest = 0;
   const schritt = FAHRTEMPO * (1 + 0.25 * z.tempo) * dt;
-  if (Math.abs(rest) > schritt) {
-    zug.s = (zug.s + Math.sign(rest) * schritt + RING) % RING;
+  if (rest > schritt) {
+    zug.s = (zug.s + schritt) % RING;
     return;
   }
   zug.ort = zug.ziel;

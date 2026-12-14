@@ -9,8 +9,8 @@ export const groesse = (z, ort) => Math.min(4, 1 + Math.floor((z.geliefert[ort] 
 
 /** Lohn für eine Wagenladung. @param {Spiel} z @param {import("./welt.js").Ladung} l */
 export function lohn(z, l) {
-  const schritte = Math.abs(ortNummer(l.nach) - ortNummer(l.von));
-  const weg = Math.min(schritte, ORTE.length - schritte);
+  // Gefahren wird nur vorwärts, also zählt der Weg in Fahrtrichtung.
+  const weg = (ortNummer(l.nach) - ortNummer(l.von) + ORTE.length) % ORTE.length;
   const eile = z.zeit - l.seit <= EILZEIT ? 1.5 : 1;
   return Math.round((WAREN[l.ware].lohn * (1 + 0.25 * (weg - 1)) * eile) / 5) * 5;
 }
@@ -29,35 +29,56 @@ export function neueNachfrage(z, dt) {
   });
 }
 
-/** Bricht laufendes Laden ab; angefangene Fracht wartet wieder. @param {Spiel} z @param {Wagen} w */
-export function brichAb(z, w) {
-  if (w.arbeit?.fracht) z.warten.unshift(w.arbeit.fracht);
-  w.arbeit = null;
+/** Toleranz gegen Rundungsreste beim Zählen in Zeitschritten. */
+const GENAU = 1e-9;
+
+/** @param {number} geld */
+const aufFuenf = (geld) => Math.round(geld / 5) * 5;
+
+/**
+ * Zahlt beim Entladen laufend mit, damit auch ein halb entladener Wagen seinen Teil bringt.
+ * @param {Spiel} z @param {Wagen} w @param {import("./welt.js").Ladung} l @param {number} schritt
+ */
+function entlade(z, w, l, schritt) {
+  l.menge ??= l.anteil;
+  l.wert ??= lohn(z, l);
+  const rest = l.anteil - schritt <= GENAU ? 0 : l.anteil - schritt;
+  z.geld += aufFuenf(l.wert * l.anteil) - aufFuenf(l.wert * rest);
+  l.anteil = rest;
+  if (rest > 0) return;
+  z.geliefert[l.nach] = (z.geliefert[l.nach] ?? 0) + l.menge;
+  w.ladung = null;
+}
+
+/** Unter diesem Stand lohnt die Fracht nicht: Sie bliebe sonst am Wagen hängen und brächte nichts. */
+const MINDESTSTAND = 0.1;
+
+/**
+ * Bei der Abfahrt: Kaum begonnene Fracht wartet wieder, der Wagen ist leer.
+ * @param {Spiel} z @param {Wagen} w
+ */
+export function gibZurueck(z, w) {
+  const l = w.ladung;
+  if (!l || l.menge !== undefined || l.anteil >= MINDESTSTAND) return;
+  z.warten.unshift({ von: l.von, nach: l.nach, ware: l.ware });
+  w.ladung = null;
 }
 
 /**
- * Lässt einen Wagen, der am Ort steht, weiter be- oder entladen.
+ * Lässt einen Wagen, der am Ort steht, weiter be- oder entladen. Fährt er weg, bleibt sein Stand erhalten;
+ * nachgeladen wird nur am Herkunftsort.
  * @param {Spiel} z @param {Wagen} w @param {string} ort @param {number} dt
  */
 export function arbeite(z, w, ort, dt) {
-  if (!w.arbeit) {
-    if (w.ladung) {
-      if (w.ladung.nach !== ort) return;
-      w.arbeit = { fracht: null, rest: WAREN[w.typ].dauer };
-    } else {
-      const i = z.warten.findIndex((f) => f.von === ort && f.ware === w.typ);
-      if (i < 0) return;
-      w.arbeit = { fracht: z.warten.splice(i, 1)[0], rest: WAREN[w.typ].dauer };
-    }
+  if (!w.ladung) {
+    const i = z.warten.findIndex((f) => f.von === ort && f.ware === w.typ);
+    if (i < 0) return;
+    w.ladung = { ...z.warten.splice(i, 1)[0], seit: z.zeit, anteil: 0 };
   }
-  w.arbeit.rest -= dt;
-  if (w.arbeit.rest > 0) return;
-  if (w.arbeit.fracht) {
-    w.ladung = { ...w.arbeit.fracht, seit: z.zeit };
-  } else if (w.ladung) {
-    z.geld += lohn(z, w.ladung);
-    z.geliefert[ort] = (z.geliefert[ort] ?? 0) + 1;
-    w.ladung = null;
+  const l = w.ladung;
+  const schritt = dt / WAREN[w.typ].dauer;
+  if (l.nach === ort) entlade(z, w, l, schritt);
+  else if (l.von === ort && l.menge === undefined && l.anteil < 1) {
+    l.anteil = l.anteil + schritt >= 1 - GENAU ? 1 : l.anteil + schritt;
   }
-  w.arbeit = null;
 }

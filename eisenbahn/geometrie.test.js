@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BREITE, fahrzeug, HOEHE, punkt } from "./geometrie.js";
-import { RING, weiche } from "./welt.js";
+import { ORTE, RING, UEBERGANG, WAGEN_LAENGE, weiche } from "./welt.js";
 
 /** @param {{x: number, y: number}} a @param {{x: number, y: number}} b */
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -29,5 +29,34 @@ describe("Ring", () => {
     const eins = abstand(fahrzeug("rangier", -40, 0), mitte);
     expect(eins).toBeLessThan(ring);
     expect(abstand(fahrzeug("rangier", -40, 1), mitte)).toBeLessThan(eins);
+  });
+});
+
+describe("Wagen auf Stumpfgleisen", () => {
+  it("halten auch in Kurven ihren Abstand, bei jeder Ausbaustufe", () => {
+    for (const ort of ORTE) {
+      for (let g = 0; g < ort.gleise; g++) {
+        for (let u = 0; u > -(UEBERGANG + 5 * WAGEN_LAENGE); u -= 2) {
+          const d = abstand(fahrzeug(ort.id, u, g), fahrzeug(ort.id, u - WAGEN_LAENGE, g));
+          expect(d, `${ort.id}:${g} bei ${u}`).toBeGreaterThan(14); // ein Wagen ist 13 lang
+          expect(d, `${ort.id}:${g} bei ${u}`).toBeLessThan(17.5);
+        }
+      }
+    }
+  });
+});
+
+describe("Lage auf Stumpfgleisen", () => {
+  it("zeigt in Richtung des Gleises, damit der Wagen auf den Schienen liegt", () => {
+    for (const ort of ORTE) {
+      for (let u = -4; u > -100; u -= 4) {
+        const p = fahrzeug(ort.id, u, 0);
+        const vor = fahrzeug(ort.id, u + 0.5, 0);
+        const zurueck = fahrzeug(ort.id, u - 0.5, 0);
+        const laenge = abstand(vor, zurueck);
+        const gleich = (p.dx * (vor.x - zurueck.x) + p.dy * (vor.y - zurueck.y)) / laenge;
+        expect(gleich, `${ort.id} bei ${u}`).toBeGreaterThan(0.98);
+      }
+    }
   });
 });

@@ -52,11 +52,56 @@ export function innen(s, tiefe) {
   return { x: p.x - p.dy * tiefe, y: p.y + p.dx * tiefe, dx: p.dx, dy: p.dy };
 }
 
+/** Schrittweite entlang des Rings beim Vermessen der Stumpfgleise. */
+const FEIN = 0.5;
+/** Länge, bis zu der ein Stumpfgleis vermessen wird (längstes Gleis samt Prellbock und Reserve). */
+const LAENGSTES = 160;
+
+/** @type {Map<string, Punkt[]>} je `ort:gleis` Punkte im Abstand FEIN entlang der Gleislänge */
+const vermessen = new Map();
+
 /**
- * Lage im Ortsmaß: ab der Weiche (u ≥ 0) auf dem Ring, davor im Stumpfgleis `gleis`.
+ * Stumpfgleis ab der Weiche in gleich langen Schritten: So behalten Wagen auch in Kurven ihren Abstand,
+ * denn das nach innen versetzte Gleis ist dort kürzer als der Ring.
+ * @param {string} ort @param {number} gleis
+ */
+function stumpf(ort, gleis) {
+  const name = `${ort}:${gleis}`;
+  let punkte = vermessen.get(name);
+  if (punkte) return punkte;
+  /** @param {number} zurueck Abstand zur Weiche, am Ring gemessen */
+  const roh = (zurueck) => {
+    const t = Math.min(1, zurueck / UEBERGANG);
+    return innen(weiche(ort) - zurueck, t * t * (3 - 2 * t) * (20 + 18 * gleis));
+  };
+  punkte = [punkt(weiche(ort))];
+  let vorher = roh(0);
+  let weg = 0;
+  for (let zurueck = 0.05; punkte.length * FEIN <= LAENGSTES; zurueck += 0.05) {
+    const p = roh(zurueck);
+    const dx = vorher.x - p.x;
+    const dy = vorher.y - p.y;
+    const stueck = Math.hypot(dx, dy);
+    weg += stueck;
+    // Richtung wie auf dem Ring: zur Weiche hin.
+    while (weg >= punkte.length * FEIN) punkte.push({ x: p.x, y: p.y, dx: dx / stueck, dy: dy / stueck });
+    vorher = p;
+  }
+  vermessen.set(name, punkte);
+  return punkte;
+}
+
+/**
+ * Lage im Ortsmaß: ab der Weiche (u ≥ 0) auf dem Ring, davor im Stumpfgleis `gleis`, nach Gleislänge gemessen.
  * @param {string} ort @param {number} u @param {number} gleis @returns {Punkt}
  */
 export function fahrzeug(ort, u, gleis) {
-  const t = Math.min(1, Math.max(0, -u / UEBERGANG));
-  return innen(weiche(ort) + u, t * t * (3 - 2 * t) * (20 + 18 * gleis));
+  if (u >= 0) return punkt(weiche(ort) + u);
+  const punkte = stumpf(ort, gleis);
+  const stelle = Math.min(punkte.length - 1.001, -u / FEIN);
+  const i = Math.floor(stelle);
+  const a = punkte[i];
+  const b = punkte[i + 1];
+  const t = stelle - i;
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dx: b.dx, dy: b.dy };
 }

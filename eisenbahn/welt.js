@@ -3,9 +3,11 @@
 
 /** @typedef {"P"|"K"|"H"|"C"} Ware Personen, Korn, Holz, Kohle; zugleich der Wagentyp */
 /** @typedef {{ von: string, nach: string, ware: Ware }} Fracht */
-/** @typedef {Fracht & { seit: number }} Ladung */
-/** @typedef {{ fracht: Fracht|null, rest: number }} Arbeit laufendes Laden (mit Fracht) oder Entladen */
-/** @typedef {{ id: number, typ: Ware, ladung: Ladung|null, arbeit: Arbeit|null }} Wagen */
+/**
+ * Ladestand `anteil` von 0 bis 1. `menge` und `wert` stehen ab Beginn des Entladens fest.
+ * @typedef {Fracht & { seit: number, anteil: number, menge?: number, wert?: number }} Ladung
+ */
+/** @typedef {{ id: number, typ: Ware, ladung: Ladung|null }} Wagen */
 /** @typedef {{ art: "ab"|"an", gleis: number, anzahl: number, zurueck: boolean }} Manoever */
 /** @typedef {{ wagen: number[], s: number, u: number, ort: string|null, ziel: string|null, manoever: Manoever|null }} Zug */
 /**
@@ -53,11 +55,12 @@ export const WAREN = {
 export const STRECKEN = /** @type {(Fracht & { takt: number })[]} */ ([
   { von: "stadt", nach: "dorf", ware: "P", takt: 22 },
   { von: "dorf", nach: "stadt", ware: "P", takt: 24 },
-  { von: "saege", nach: "stadt", ware: "P", takt: 40 },
+  { von: "saege", nach: "stadt", ware: "P", takt: 60 },
   { von: "dorf", nach: "stadt", ware: "K", takt: 30 },
   { von: "forst", nach: "saege", ware: "H", takt: 34 },
   { von: "zeche", nach: "saege", ware: "C", takt: 48 },
   { von: "zeche", nach: "stadt", ware: "C", takt: 56 },
+  { von: "stadt", nach: "saege", ware: "P", takt: 60 },
 ]);
 
 export const MAX_WARTEN = 4;

@@ -3,6 +3,7 @@
    Die Fußzeile zeigt „Version nr“; ein Tipp darauf klappt die letzten Änderungen auf.
    globalThis statt window: Die Service Worker laden die Datei per importScripts (Speichername je Version). */
 globalThis.SITE_VERSIONEN = [
+  { nr: 37, stand: "2026-12-14 21:25", was: "Kleinbahn: fährt nur vorwärts, Wagen behalten ihre Ladung, richtige Schienen, Signale und Rauch" },
   { nr: 36, stand: "2026-12-14 20:25", was: "Intern: Prüfungen laufen auch unter Windows" },
   { nr: 35, stand: "2026-12-14 19:34", was: "Neues Spiel: Kleinbahn, rangieren und liefern" },
   { nr: 34, stand: "2026-12-14 14:24", was: "Einkaufsplaner zeigt an, wenn er offline ist und Änderungen warten" },

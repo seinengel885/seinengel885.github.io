@@ -3,47 +3,69 @@ import { LAND, WARENFARBE } from "./farben.js";
 import { BREITE, fahrzeug, HOEHE, innen, punkt } from "./geometrie.js";
 import { zeichneOrte } from "./landschaft.js";
 import { offen } from "./logik.js";
-import { HALT, ORTE, prellbock, RING, WAGEN_LAENGE, WAREN, weiche } from "./welt.js";
+import { neuerRauch, zeichneRauch } from "./rauch.js";
+import { zeichneSignale } from "./signal.js";
+import { HALT, ORTE, prellbock, RING, WAGEN_LAENGE, weiche } from "./welt.js";
+
+const rauch = neuerRauch();
 
 /** @typedef {CanvasRenderingContext2D} Stift */
 /** @typedef {import("./welt.js").Spiel} Spiel */
 /** @typedef {import("./geometrie.js").Punkt} Punkt */
 
-/** @param {Stift} c @param {Punkt[]} punkte */
-function gleis(c, punkte) {
+/** Halber Abstand der beiden Schienen. */
+const SPUR = 3.2;
+
+/** @param {Stift} c @param {Punkt[]} punkte @param {number} seite Versatz quer zum Gleis */
+function linie(c, punkte, seite) {
   c.beginPath();
-  for (const p of punkte) c.lineTo(p.x, p.y);
+  for (const p of punkte) c.lineTo(p.x - p.dy * seite, p.y + p.dx * seite);
+  c.stroke();
+}
+
+/** Erst alle Betten, dann alle Schienen: So bleiben die Weichen sauber. @param {Stift} c @param {Punkt[][]} strecken */
+function schienen(c, strecken) {
   c.strokeStyle = LAND.schotter;
-  c.lineWidth = 8;
-  c.stroke();
-  c.strokeStyle = LAND.schiene;
-  c.lineWidth = 5;
-  c.setLineDash([1.5, 3.5]);
-  c.stroke();
+  c.lineWidth = 11;
+  for (const punkte of strecken) linie(c, punkte, 0);
+  c.strokeStyle = LAND.schwelle;
+  c.lineWidth = 9;
+  c.setLineDash([1.6, 3]);
+  for (const punkte of strecken) linie(c, punkte, 0);
   c.setLineDash([]);
-  c.lineWidth = 1;
-  c.stroke();
+  c.strokeStyle = LAND.schiene;
+  c.lineWidth = 1.2;
+  for (const punkte of strecken) {
+    linie(c, punkte, SPUR);
+    linie(c, punkte, -SPUR);
+  }
 }
 
 /** @param {Stift} c @param {Spiel} z */
 function gleise(c, z) {
-  gleis(
-    c,
-    Array.from({ length: RING / 4 + 1 }, (_, i) => punkt(i * 4)),
-  );
+  const strecken = [Array.from({ length: RING / 4 + 1 }, (_, i) => punkt(i * 4))];
+  /** @type {Punkt[]} */
+  const enden = [];
   for (const ort of ORTE) {
     if (!offen(z, ort.id)) continue;
     const ende = prellbock(z, ort.id) - 9;
     for (let g = 0; g < ort.gleise; g++) {
       const punkte = [];
-      for (let u = 0; u > ende; u -= 3) punkte.push(fahrzeug(ort.id, u, g));
+      for (let u = 0; u > ende; u -= 2) punkte.push(fahrzeug(ort.id, u, g));
       punkte.push(fahrzeug(ort.id, ende, g));
-      gleis(c, punkte);
-      mitLage(c, fahrzeug(ort.id, ende, g), () => {
-        c.fillStyle = LAND.lok;
-        c.fillRect(-2, -6, 4, 12);
-      });
+      strecken.push(punkte);
+      enden.push(fahrzeug(ort.id, ende, g));
     }
+  }
+  schienen(c, strecken);
+  for (const p of enden) {
+    mitLage(c, p, () => {
+      c.fillStyle = LAND.lok;
+      c.fillRect(-2, -6, 4, 12);
+    });
+  }
+  for (const ort of ORTE) {
+    if (!offen(z, ort.id)) continue;
     // Bahnsteig außen neben dem Halt.
     c.strokeStyle = LAND.bahnsteig;
     c.lineWidth = 6;
@@ -77,8 +99,9 @@ function wagen(c, z, id, p) {
     c.roundRect(-6.5, -5.5, 13, 11, 2.5);
     c.fill();
     c.stroke();
-    if (!w.arbeit) return;
-    const anteil = 1 - w.arbeit.rest / WAREN[w.typ].dauer;
+    // Balken nur bei angefangenen Wagen: füllt sich beim Laden, leert sich beim Entladen.
+    const anteil = w.ladung?.anteil ?? 1;
+    if (anteil >= 1) return;
     c.fillStyle = LAND.wand;
     c.fillRect(-7, -10, 14, 3);
     c.fillStyle = LAND.tinte;
@@ -101,7 +124,7 @@ function lok(c, p) {
   });
 }
 
-/** @param {Stift} c @param {Spiel} z @param {number} zeit Bildzeit in Sekunden (für die Zielmarke) */
+/** @param {Stift} c @param {Spiel} z @param {number} zeit Bildzeit in Sekunden (für den Rauch) */
 export function zeichne(c, z, zeit) {
   c.fillStyle = LAND.wiese;
   c.fillRect(0, 0, BREITE, HOEHE);
@@ -123,13 +146,8 @@ export function zeichne(c, z, zeit) {
   zug.wagen.forEach((id, i) => {
     wagen(c, z, id, lage(i + 1));
   });
-  lok(c, lage(0));
-  if (zug.ziel) {
-    const p = punkt(weiche(zug.ziel) + HALT);
-    c.strokeStyle = LAND.lok;
-    c.lineWidth = 2.5;
-    c.beginPath();
-    c.arc(p.x, p.y, 11 + 2 * Math.sin(zeit * 6), 0, Math.PI * 2);
-    c.stroke();
-  }
+  const vorn = lage(0);
+  lok(c, vorn);
+  zeichneSignale(c, z);
+  zeichneRauch(c, rauch.wolken(zeit, { x: vorn.x + 3 * vorn.dx, y: vorn.y + 3 * vorn.dy }), LAND.rauch);
 }

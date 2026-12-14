@@ -76,6 +76,10 @@
   background: var(--akzent);
   border-radius: var(--rad-s);
 }
+/* Schiebt das Abstellgleis an den rechten Rand. */
+.eb-rest {
+  margin-left: auto;
+}
 .eb-kupplung,
 .eb-fuge {
   flex: none;
@@ -115,7 +119,7 @@
 }
 .eb-frei {
   border: 1px dashed var(--linie);
-  margin-left: var(--abst-5);
+  margin-right: var(--abst-5);
 }
 .eb-angebote {
   display: flex;

@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { lohn } from "./fracht.js";
 import { angebote, kaufe } from "./kauf.js";
 import { abkoppeln, ankoppeln, fahre, neuesSpiel, tick } from "./logik.js";
-import { HALT, haltepunkt, prellbock, WAGEN_LAENGE } from "./welt.js";
+import { ladeSpiel, speichere, uebernehme } from "./speicher.js";
+import { HALT, haltepunkt, prellbock, RING, STRECKEN, WAGEN_LAENGE } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 
@@ -70,19 +72,21 @@ describe("Abkuppeln und Ankuppeln", () => {
 });
 
 describe("Fahren", () => {
-  it("fährt den kürzeren Weg, vorwärts ziehend oder rückwärts schiebend", () => {
-    const vor = still();
-    const start = vor.zug.s;
-    fahre(vor, "dorf");
-    tick(vor, 0.1);
-    expect(vor.zug.s).toBeGreaterThan(start);
-    const rueck = still();
-    fahre(rueck, "forst");
-    tick(rueck, 0.1);
-    expect(rueck.zug.s).toBeLessThan(start);
-    lauf(rueck, 20);
-    expect(rueck.zug.ort).toBe("forst");
-    expect(rueck.zug.s).toBeCloseTo(haltepunkt("forst"));
+  it("fährt auf der Strecke immer vorwärts, auch wenn es weiter ist", () => {
+    const z = still();
+    z.zug.wagen = [];
+    fahre(z, "forst");
+    let weg = 0;
+    for (let i = 0; i < 1000 && z.zug.ort !== "forst"; i++) {
+      const vorher = z.zug.s;
+      tick(z, 0.05);
+      const schritt = (z.zug.s - vorher + RING) % RING;
+      expect(schritt).toBeLessThan(RING / 2);
+      weg += schritt;
+    }
+    expect(z.zug.ort).toBe("forst");
+    expect(z.zug.s).toBeCloseTo(haltepunkt("forst"));
+    expect(weg).toBeCloseTo((RING * 5) / 6);
   });
 
   it("merkt sich das Ziel, solange rangiert wird", () => {
@@ -123,14 +127,69 @@ describe("Fracht", () => {
     expect(z.wagen[z.gleise["rangier:0"][0]].ladung?.nach).toBe("dorf");
   });
 
-  it("gibt angefangene Fracht zurück, wenn der Zug vorher abfährt", () => {
+  it("behält den Ladestand bei der Abfahrt und lädt am Herkunftsort weiter", () => {
     const z = still();
     z.warten = [{ von: "rangier", nach: "dorf", ware: "K" }];
-    lauf(z, 2);
+    const korn = z.wagen[z.zug.wagen[1]];
+    lauf(z, 3);
+    fahre(z, "saege");
+    lauf(z, 1);
+    expect(korn.ladung?.anteil).toBeCloseTo(0.5, 1);
+    expect(z.warten).toEqual([]);
+    z.zug.ort = "rangier";
+    z.zug.ziel = null;
+    z.zug.s = haltepunkt("rangier");
+    lauf(z, 4);
+    expect(korn.ladung?.anteil).toBe(1);
+  });
+
+  it("gibt eine kaum begonnene Ladung bei der Abfahrt zurück", () => {
+    const z = still();
+    z.warten = [{ von: "rangier", nach: "dorf", ware: "K" }];
+    lauf(z, 0.2);
     fahre(z, "dorf");
-    tick(z, 0.1);
+    tick(z, 0.05);
+    expect(z.wagen[z.zug.wagen[1]].ladung).toBeNull();
     expect(z.warten).toHaveLength(1);
-    expect(z.wagen[z.zug.wagen[1]].arbeit).toBeNull();
+  });
+
+  it("leert beim Entladen den Stand und zahlt anteilig", () => {
+    const z = still();
+    z.zug.ort = "dorf";
+    const korn = z.wagen[z.zug.wagen[1]];
+    korn.ladung = { von: "rangier", nach: "dorf", ware: "K", seit: -1000, anteil: 1 };
+    lauf(z, 3);
+    expect(korn.ladung?.anteil).toBeCloseTo(0.5, 1);
+    expect(z.geld).toBe(10);
+    lauf(z, 4);
+    expect(korn.ladung).toBeNull();
+    expect(z.geld).toBe(20);
+  });
+
+  it("zahlt für einen halb geladenen Wagen nur die Hälfte", () => {
+    const z = still();
+    z.zug.ort = "dorf";
+    const korn = z.wagen[z.zug.wagen[1]];
+    korn.ladung = { von: "rangier", nach: "dorf", ware: "K", seit: -1000, anteil: 0.5 };
+    lauf(z, 4);
+    expect(korn.ladung).toBeNull();
+    expect(z.geld).toBe(10);
+  });
+
+  it("zahlt nach der gefahrenen Strecke, also vorwärts gemessen", () => {
+    const z = still();
+    const weit = { von: "dorf", nach: "rangier", ware: /** @type {const} */ ("K"), seit: -1000, anteil: 1 };
+    const nah = { ...weit, von: "rangier", nach: "dorf" };
+    expect(lohn(z, weit)).toBe(40);
+    expect(lohn(z, nah)).toBe(20);
+  });
+
+  it("hat am Sägewerk Fahrgäste in beide Richtungen, seltener als bisher", () => {
+    const saege = STRECKEN.filter((s) => s.ware === "P" && [s.von, s.nach].includes("saege"));
+    expect(saege.map((s) => [s.von, s.nach, s.takt])).toEqual([
+      ["saege", "stadt", 60],
+      ["stadt", "saege", 60],
+    ]);
   });
 
   it("erzeugt mit der Zeit Nachfrage, je Strecke höchstens vier", () => {
@@ -191,5 +250,48 @@ describe("Ausbau während des Rangierens", () => {
     kaufe(z, "wagenH");
     expect(typen(z, z.gleise["rangier:0"])).toBe("HP");
     expect(typen(z, z.gleise["rangier:1"])).toBe("H");
+  });
+});
+
+describe("Alter Spielstand", () => {
+  /** Stand, wie ihn die erste Fassung gespeichert hat. */
+  function alt() {
+    const z = JSON.parse(JSON.stringify(neuesSpiel()));
+    z.takt = z.takt.slice(0, 7);
+    z.wagen[1].ladung = { von: "stadt", nach: "dorf", ware: "P", seit: 0 };
+    z.wagen[1].arbeit = null;
+    z.wagen[2].ladung = null;
+    z.wagen[2].arbeit = { fracht: { von: "rangier", nach: "dorf", ware: "K" }, rest: 1.5 };
+    return z;
+  }
+
+  it("behält volle und angefangene Ladungen", () => {
+    const z = uebernehme(alt());
+    expect(z.wagen[1].ladung?.anteil).toBe(1);
+    expect(z.wagen[2].ladung?.anteil).toBeCloseTo(0.75);
+    expect(z.wagen[2].ladung?.nach).toBe("dorf");
+    expect("arbeit" in z.wagen[2]).toBe(false);
+  });
+
+  it("überschwemmt die neue Strecke nicht mit Nachfrage", () => {
+    const z = uebernehme(alt());
+    z.warten = [];
+    lauf(z, 5);
+    expect(z.takt).toHaveLength(STRECKEN.length);
+    expect(z.takt.every(Number.isFinite)).toBe(true);
+    expect(z.warten).toEqual([]);
+  });
+});
+
+describe("Gesperrter Browserspeicher", () => {
+  it("startet ein neues Spiel, statt abzubrechen", () => {
+    const gesperrt = () => {
+      throw new Error("gesperrt");
+    };
+    vi.stubGlobal("localStorage", { getItem: gesperrt, setItem: gesperrt });
+    const z = ladeSpiel();
+    expect(z.zug.ort).toBe("rangier");
+    expect(() => speichere(z)).not.toThrow();
+    vi.unstubAllGlobals();
   });
 });
