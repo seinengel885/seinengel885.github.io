@@ -18,6 +18,11 @@
   align-items: center;
   gap: var(--abst-2);
 }
+.eb-kopf .eb-flach {
+  min-height: calc(var(--tipp) * 0.75);
+  height: calc(var(--tipp) * 0.75);
+  padding-block: 0;
+}
 .eb-geld {
   flex: 1;
   font-size: var(--gr-l);
@@ -43,72 +48,14 @@
 .eb-brett canvas {
   display: block;
 }
-/* Stellpult in der gleisfreien Ecke (Größe setzt main.js aus PULT): Pfeil, Hebel, Pfeil. */
-.eb-steuer {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--abst-1);
-  padding: var(--abst-1);
-}
-.eb-pfeil {
-  flex: 1;
-  min-width: calc(var(--tipp) * 0.85);
-  height: var(--tipp);
-  padding: 0;
-  border: 1px solid var(--linie);
-  background: var(--flaeche);
-  font-size: calc(var(--gr-l) * 1.3);
-}
-.eb-pfeil[aria-pressed="true"] {
-  background: var(--akzent);
-  color: var(--auf-akzent);
-}
-.eb-pfeil:disabled {
-  opacity: 0.3;
-}
-/* Hebel oben: Voll, unten: Stopp. */
-.eb-hebel {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  flex: none;
-  width: calc(var(--tipp) * 1.2);
-  height: 100%;
-  padding: var(--abst-1);
-  border: 1px solid var(--linie);
-  border-radius: var(--rad-s);
-  background: var(--flaeche);
-  cursor: pointer;
-}
-.eb-hebel[aria-checked="true"] {
-  justify-content: flex-start;
-}
-.eb-hebel__griff {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 55%;
-  border-radius: var(--rad-s);
-  background: var(--linie);
-  font-size: var(--gr-s);
-  font-weight: 600;
-}
-.eb-hebel[aria-checked="true"] .eb-hebel__griff {
-  background: var(--akzent);
-  color: var(--auf-akzent);
-}
-.eb-reihe--falsch {
+.eb-reihe--falsch > :not(.eb-marke, .eb-mehr) {
   opacity: 0.55;
 }
 .eb-leiste {
   display: flex;
   flex-direction: column;
   gap: var(--abst-1);
-  min-height: calc(var(--tipp) * 3 + var(--abst-2));
+  min-height: calc(var(--tipp) * 2 + var(--abst-1));
 }
 /* Ortsname nur für Vorlesehilfen: Der Platz gehört dem Spielfeld, der Ort steht im Feld. */
 .eb-titel {
@@ -143,9 +90,50 @@
   font-weight: 600;
 }
 .eb-marke--an {
+  flex-direction: column;
+  line-height: 1.1;
   color: var(--auf-akzent);
   background: var(--akzent);
   border-radius: var(--rad-s);
+  cursor: pointer;
+}
+.eb-marke small {
+  font-weight: 400;
+}
+/* Ende des Gleises: Prellbock, dahinter der Kauf eines weiteren Platzes. */
+.eb-prellbock {
+  flex: none;
+  width: var(--abst-1);
+  margin: var(--abst-2) var(--abst-1) var(--abst-2) 0;
+  background: var(--fehler);
+}
+.eb-mehr {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: var(--tipp);
+  margin: var(--abst-1) 0;
+  padding: 0;
+  border: 1px dashed var(--akzent);
+  border-radius: var(--rad-s);
+  background: transparent;
+  color: var(--akzent);
+  font-size: var(--gr-s);
+  line-height: 1.1;
+  cursor: pointer;
+}
+.eb-mehr--nein {
+  border-color: var(--linie);
+  color: var(--leise);
+}
+.eb-reihe--gleis .eb-kupplung,
+.eb-reihe--gleis .eb-fuge {
+  width: calc(var(--abst-5) * 0.8);
+}
+.eb-reihe--gleis .eb-frei {
+  margin-right: calc(var(--abst-5) * 0.8);
 }
 /* Schiebt das Abstellgleis an den rechten Rand. */
 .eb-rest {
@@ -187,6 +175,20 @@
   background: var(--eb-farbe);
   color: var(--eb-schrift);
   border: var(--haken-rand) solid var(--eb-rand);
+  /* Unten bleibt immer Platz für den Balken: Der Text steht in jedem Wagen gleich hoch. */
+  position: relative;
+  margin-block: 1px;
+  padding: 0 0 var(--abst-2);
+}
+.eb-wagen--teil::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--eb-anteil);
+  height: var(--abst-2);
+  background: var(--eb-rand);
+  transition: width 0.1s linear;
 }
 .eb-frei {
   border: 1px dashed var(--linie);
@@ -201,4 +203,16 @@
 .eb-angebot {
   justify-content: space-between;
   text-align: left;
+}
+
+/* Zeile zum Bauen eines neuen Gleises. */
+.eb-hinweis {
+  flex: 1;
+  align-self: center;
+  padding-inline: var(--abst-2);
+  color: var(--leise);
+  font-size: var(--gr-s);
+}
+.eb-bau {
+  margin-left: var(--abst-1);
 }

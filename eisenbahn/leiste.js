@@ -3,8 +3,10 @@
 import { h } from "../shared/js/dom.js";
 import { toast } from "../shared/js/toast.js";
 import { WARENFARBE } from "./farben.js";
+import { richtungsPfeil } from "./geometrie.js";
+import { gleisAngebot, kaufeGleis, kaufePlatz, platzAngebot } from "./kauf.js";
 import { abkoppeln, ankoppeln, richtungPasst } from "./logik.js";
-import { ORTE, plaetze, WAREN } from "./welt.js";
+import { gleiseAm, maxPlaetze, ORTE, plaetze, WAREN } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 
@@ -15,43 +17,71 @@ const FALSCH = "Dieses Gleis zweigt in die andere Richtung ab.";
 /** @param {string} id */
 const ortKurz = (id) => ORTE.find((o) => o.id === id)?.kurz ?? id;
 
-/** Gewähltes Gleis zum Abstellen (nur bei Orten mit zweien). */
+/** Angezeigtes Gleis; die Nummer hinter dem letzten ist „neues Gleis bauen“. */
 let wahl = 0;
+/** Halt, für den `wahl` zuletzt von selbst gesetzt wurde. */
+let gewaehltFuer = "";
 
-/**
- * Ladestand eines angefangenen Wagens in Zehnerschritten, sonst `null`.
- * @param {import("./welt.js").Wagen} w
- */
-function fuellstand(w) {
-  if (!w.ladung || w.ladung.anteil >= 1) return null;
-  return Math.min(90, Math.max(10, Math.round(w.ladung.anteil * 10) * 10));
+const PFEILNAME = { "↑": "oben", "↓": "unten", "←": "links", "→": "rechts" };
+
+/** Was sich am Ort noch bauen lässt, je Fahrtrichtung. @param {Spiel} z @param {string} ort */
+const baubar = (z, ort) =>
+  /** @type {const} */ (["+", "-"]).flatMap((richtung) => {
+    const angebot = gleisAngebot(z, ort, richtung);
+    return angebot ? [{ richtung, ...angebot }] : [];
+  });
+
+/** Ort, für den gerade ein neues Gleis zur Wahl steht (für die Vorschau im Feld). @param {Spiel} z */
+export function bauOrt(z) {
+  const { ort } = z.zug;
+  return ort && gewaehltFuer.startsWith(`${ort} `) && wahl >= gleiseAm(z, ort).length ? ort : null;
 }
 
-/** @param {import("./welt.js").Wagen} w */
+/**
+ * Ziel, bei einem angefangenen Wagen mit Ladestand in Zehnerschritten.
+ * @param {import("./welt.js").Wagen} w
+ */
 function zielText(w) {
   if (!w.ladung) return "leer";
-  const teil = fuellstand(w);
-  return teil === null ? ortKurz(w.ladung.nach) : `${ortKurz(w.ladung.nach)} ${teil}%`;
+  const { anteil, nach } = w.ladung;
+  if (anteil >= 1) return ortKurz(nach);
+  return `${ortKurz(nach)} ${Math.min(90, Math.max(10, Math.round(anteil * 10) * 10))}%`;
+}
+
+/**
+ * Voll beladen ist die ganze Kachel farbig. Beim Be- und Entladen wird sie hell und unten steht ein Balken,
+ * der wächst bzw. abschmilzt.
+ * @param {HTMLElement} el @param {import("./welt.js").Wagen} w
+ */
+function zeigeStand(el, w) {
+  const anteil = w.ladung?.anteil ?? 0;
+  const teil = !!w.ladung && anteil < 1;
+  const farbe = WARENFARBE[w.typ];
+  const voll = !!w.ladung && !teil;
+  el.classList.toggle("eb-wagen--teil", teil);
+  el.style.setProperty("--eb-farbe", voll ? farbe.voll : farbe.leer);
+  el.style.setProperty("--eb-rand", farbe.voll);
+  el.style.setProperty("--eb-schrift", voll ? farbe.schrift : "#222");
+  el.style.setProperty("--eb-anteil", `${Math.round(anteil * 100)}%`);
+  const klein = /** @type {HTMLElement} */ (el.querySelector("small"));
+  const text = zielText(w);
+  if (klein.textContent !== text) klein.textContent = text;
 }
 
 /** @param {Spiel} z @param {number} id */
 function kachel(z, id) {
   const w = z.wagen[id];
-  const farbe = WARENFARBE[w.typ];
-  const ziel = zielText(w);
   const el = h(
     "span",
     {
       class: w.ladung ? "eb-wagen" : "eb-wagen eb-wagen--leer",
-      title: `${WAREN[w.typ].name}: ${ziel}`,
+      title: `${WAREN[w.typ].name}: ${zielText(w)}`,
       "data-wagen": id,
     },
     h("b", {}, WAREN[w.typ].kurz),
-    h("small", {}, ziel),
+    h("small", {}),
   );
-  el.style.setProperty("--eb-farbe", w.ladung ? farbe.voll : farbe.leer);
-  el.style.setProperty("--eb-rand", farbe.voll);
-  el.style.setProperty("--eb-schrift", w.ladung ? farbe.schrift : "#222");
+  zeigeStand(el, w);
   return el;
 }
 
@@ -69,7 +99,8 @@ function kupplung(zeichen, name, geht, grund, tun) {
 /** @param {Spiel} z @param {() => void} fertig */
 function zugReihe(z, fertig) {
   const { zug } = z;
-  const ort = zug.manoever ? null : zug.ort;
+  // Ohne angezeigtes Gleis (beim Bauen) wird nicht gekuppelt.
+  const ort = zug.manoever || !zug.ort || wahl >= gleiseAm(z, zug.ort).length ? null : zug.ort;
   const liegen = ort ? z.gleise[`${ort}:${wahl}`].length : 0;
   const falsch = !!ort && !richtungPasst(z, wahl);
   return h(
@@ -77,7 +108,7 @@ function zugReihe(z, fertig) {
     { class: "eb-reihe", "data-reihe": "zug" },
     h("span", { class: "eb-lok" }, "Lok"),
     ...zug.wagen.flatMap((id, i) => {
-      const passt = !!ort && !falsch && liegen + zug.wagen.length - i <= plaetze(z, ort);
+      const passt = !!ort && !falsch && liegen + zug.wagen.length - i <= plaetze(z, ort, wahl);
       const knopf = ort
         ? kupplung(SCHERE, "Ab hier abkuppeln", passt, falsch ? FALSCH : "Auf dem Gleis ist nicht genug Platz.", () => {
             abkoppeln(z, i, wahl);
@@ -89,22 +120,81 @@ function zugReihe(z, fertig) {
   );
 }
 
-/** @param {Spiel} z @param {string} ort @param {number} g @param {number} anzahl Gleise am Ort @param {() => void} fertig */
-function gleisReihe(z, ort, g, anzahl, fertig) {
-  const ids = z.gleise[`${ort}:${g}`];
-  const marke = h(
-    anzahl > 1 ? "button" : "span",
-    { class: anzahl > 1 && g === wahl ? "eb-marke eb-marke--an" : "eb-marke", type: anzahl > 1 ? "button" : null },
-    anzahl > 1 ? `G${g + 1}` : "Gleis",
+/**
+ * Die Marke links schaltet zum nächsten Gleis des Orts, am Ende zum Bauen.
+ * @param {Spiel} z @param {string} ort @param {string} name @param {string} oben @param {string} unten @param {() => void} fertig
+ */
+function marke(z, ort, name, oben, unten, fertig) {
+  const knopf = h(
+    "button",
+    { type: "button", class: "eb-marke eb-marke--an", "aria-label": name },
+    h("b", {}, oben),
+    h("small", {}, unten),
   );
-  if (anzahl > 1) {
-    marke.setAttribute("aria-pressed", String(g === wahl));
-    // Gewählt ist immer das Gleis, das zur Fahrtrichtung passt.
-    marke.addEventListener("click", () => {
-      if (!richtungPasst(z, g)) toast(FALSCH);
+  knopf.addEventListener("click", () => {
+    const anzahl = gleiseAm(z, ort).length + (baubar(z, ort).length ? 1 : 0);
+    if (anzahl < 2) return toast("Hier gibt es nur ein Gleis.");
+    wahl = (wahl + 1) % anzahl;
+    fertig();
+  });
+  return knopf;
+}
+
+/** Je Richtung, in der noch ein Gleis hinpasst, ein Knopf. @param {Spiel} z @param {string} ort @param {() => void} fertig */
+function bauReihe(z, ort, fertig) {
+  const knoepfe = baubar(z, ort).map(({ richtung, preis, moeglich }) => {
+    const pfeil = richtungsPfeil(ort, richtung);
+    const knopf = h(
+      "button",
+      {
+        type: "button",
+        class: moeglich ? "eb-mehr eb-bau" : "eb-mehr eb-bau eb-mehr--nein",
+        "aria-label": `Gleis für Fahrt nach ${PFEILNAME[pfeil]} bauen für ${preis} Euro`,
+      },
+      h("b", {}, pfeil),
+      h("small", {}, `${preis} €`),
+    );
+    knopf.addEventListener("click", () => {
+      if (!kaufeGleis(z, ort, richtung))
+        return toast(z.zug.manoever ? "Erst zu Ende rangieren." : "Dafür reicht das Geld nicht.");
+      wahl = gleiseAm(z, ort).length - 1;
+      fertig();
+    });
+    return knopf;
+  });
+  return h(
+    "div",
+    { class: "eb-reihe eb-reihe--gleis", "data-reihe": "bau" },
+    marke(z, ort, "Neues Gleis, weiterschalten", "+", "Gleis", fertig),
+    h("span", { class: "eb-hinweis" }, "Bauen für Fahrt"),
+    ...knoepfe,
+  );
+}
+
+/** @param {Spiel} z @param {string} ort @param {number} g @param {() => void} fertig */
+function gleisReihe(z, ort, g, fertig) {
+  const ids = z.gleise[`${ort}:${g}`];
+  const hat = plaetze(z, ort, g);
+  const angebot = platzAngebot(z, ort, g);
+  let mehr = null;
+  if (angebot) {
+    mehr = h(
+      "button",
+      {
+        type: "button",
+        class: angebot.moeglich ? "eb-mehr" : "eb-mehr eb-mehr--nein",
+        "aria-label": `Stellplatz dazukaufen für ${angebot.preis} Euro`,
+      },
+      h("b", {}, "+"),
+      h("small", {}, `${angebot.preis} €`),
+    );
+    mehr.addEventListener("click", () => {
+      if (!kaufePlatz(z, ort, g))
+        return toast(z.zug.manoever ? "Erst zu Ende rangieren." : "Dafür reicht das Geld nicht.");
+      fertig();
     });
   }
-  const frei = Math.max(0, plaetze(z, ort) - ids.length);
+  const frei = Math.max(0, hat - ids.length);
   const falsch = !z.zug.manoever && !richtungPasst(z, g);
   // Rechts ist der Prellbock: Die Reihe füllt sich von rechts, die Kupplung rechts vom Wagen holt ihn
   // samt allen links davon.
@@ -130,48 +220,61 @@ function gleisReihe(z, ort, g, anzahl, fertig) {
       class: falsch ? "eb-reihe eb-reihe--gleis eb-reihe--falsch" : "eb-reihe eb-reihe--gleis",
       "data-reihe": `gleis${g}`,
     },
-    marke,
+    marke(
+      z,
+      ort,
+      `Gleis ${g + 1}, ${hat} von ${maxPlaetze(ort)} Plätzen`,
+      `G${g + 1}`,
+      `${hat}/${maxPlaetze(ort)}`,
+      fertig,
+    ),
     h("span", { class: "eb-rest" }),
     ...Array.from({ length: frei }, () => h("span", { class: "eb-frei" })),
     ...wagen.reverse().flat(),
+    h("span", { class: "eb-prellbock" }),
+    mehr,
   );
 }
 
 /** Was sich in der Leiste ändern kann; nur dann wird neu gebaut (sonst gingen Tipps verloren). @param {Spiel} z */
 function stand(z) {
   const { zug } = z;
-  const reihen = [
-    zug.wagen,
-    ...ORTE.filter((o) => o.id === zug.ort).flatMap((o) => [0, 1].map((g) => z.gleise[`${o.id}:${g}`] ?? [])),
-  ];
+  const reihen = [zug.wagen, ...(zug.ort ? gleiseAm(z, zug.ort).map((_, g) => z.gleise[`${zug.ort}:${g}`]) : [])];
   const wagen = reihen.map((ids) => ids.map((id) => `${id}${z.wagen[id].ladung?.nach ?? "-"}`).join());
-  return JSON.stringify([zug.ort, zug.ort && zug.spur.at(-1), !!zug.manoever, z.kraft, z.stufe, wahl, wagen]);
+  const da = !!zug.ort && wahl < gleiseAm(z, zug.ort).length;
+  const angebot = zug.ort && da ? platzAngebot(z, zug.ort, wahl) : null;
+  const bau = zug.ort ? baubar(z, zug.ort).map((a) => a.moeglich) : [];
+  const platz = [z.stufe, z.mehr, z.gebaut, angebot?.moeglich, bau];
+  return JSON.stringify([zug.ort, zug.ort && zug.spur.at(-1), !!zug.manoever, z.kraft, platz, wahl, wagen]);
 }
 
 /** @param {HTMLElement} ziel @param {Spiel} z */
 export function zeigeLeiste(ziel, z) {
-  // Am Ort ist das Gleis gewählt, das zur Fahrtrichtung passt.
-  const passend = ORTE.find((o) => o.id === z.zug.ort)?.gleise.findIndex((_, g) => richtungPasst(z, g)) ?? -1;
-  if (passend >= 0 && !z.zug.manoever) wahl = passend;
+  // Bei der Ankunft ist das Gleis gewählt, das zur Fahrtrichtung passt; danach gilt der Tipp.
+  const halt = z.zug.ort ? `${z.zug.ort} ${z.zug.spur.at(-1)}` : "";
+  if (halt !== gewaehltFuer) {
+    gewaehltFuer = halt;
+    const passend = z.zug.ort ? gleiseAm(z, z.zug.ort).findIndex((_, g) => richtungPasst(z, g)) : -1;
+    wahl = Math.max(0, passend);
+  }
   const jetzt = stand(z);
   if (ziel.dataset.stand === jetzt) {
-    // Nur die Schrift nachführen: Ein Neubau würde einen Tipp mitten im Druck schlucken.
+    // Nur Schrift und Balken nachführen: Ein Neubau würde einen Tipp mitten im Druck schlucken.
     for (const el of /** @type {NodeListOf<HTMLElement>} */ (ziel.querySelectorAll("[data-wagen]"))) {
-      const text = zielText(z.wagen[Number(el.dataset.wagen)]);
-      const klein = /** @type {HTMLElement} */ (el.querySelector("small"));
-      if (klein.textContent !== text) klein.textContent = text;
+      zeigeStand(el, z.wagen[Number(el.dataset.wagen)]);
     }
     return;
   }
   ziel.dataset.stand = jetzt;
   const { zug } = z;
   const ort = ORTE.find((o) => o.id === zug.ort);
-  if (!ort || wahl >= ort.gleise.length) wahl = 0;
+  const anzahl = ort ? gleiseAm(z, ort.id).length : 0;
+  if (!ort || wahl > anzahl || (wahl === anzahl && !baubar(z, ort.id).length)) wahl = 0;
   const neu = () => zeigeLeiste(ziel, z);
   const titel = ort ? ort.name : "Unterwegs";
   ziel.replaceChildren(
     h("h2", { class: "eb-titel" }, titel),
     zugReihe(z, neu),
-    ...(ort ? ort.gleise.map((_, g) => gleisReihe(z, ort.id, g, ort.gleise.length, neu)) : []),
+    ...(ort ? [wahl < anzahl ? gleisReihe(z, ort.id, wahl, neu) : bauReihe(z, ort.id, neu)] : []),
   );
 }

@@ -1,6 +1,6 @@
 # Kleinbahn (Eisenbahnspiel)
 
-Handyspiel im Hochformat, ohne Anmeldung und Datenbank; der Spielstand liegt im Browser (`speicher.js`).
+Handyspiel im Hochformat, vor allem als App vom Home-Bildschirm (ohne Safari-Leisten; das Spielfeld ist auf diese Höhe ausgelegt), ohne Anmeldung und Datenbank; der Spielstand liegt im Browser (`speicher.js`).
 
 ## Festlegungen
 
@@ -12,12 +12,15 @@ Handyspiel im Hochformat, ohne Anmeldung und Datenbank; der Spielstand liegt im 
 - Wagen behalten ihren Ladestand; nachgeladen wird nur am Herkunftsort, entladen anteilig bezahlt. Unter 10 % geht die Fracht bei der Abfahrt zurück.
 - Am nächsten Halt zeigt das Signal Halt, alle anderen Fahrt.
 - Orte liegen direkt an ihrem Bahnsteig. Signale stehen in Fahrtrichtung rechts.
-- Abstellgleise stehen in der Leiste mit dem Prellbock rechts.
+- Die Leiste zeigt je ein Abstellgleis mit dem Prellbock rechts.
 - Gesteuert wird mit Hebel (Stopp: Halt am nächsten Ort) und Richtungspfeilen für den nächsten Knoten, ohne Zielwahl und Wegsuche. Warum: der Spieler gibt den Weg vor.
 - Abstellgleise zweigen je in eine feste Fahrtrichtung ab; Rangieren nur, wenn der Zug so steht.
+- Jeder Ort hat für jede Fahrtrichtung feste Plätze für 2 Abstellgleise, der Rangierbahnhof für 3 (`faecher` in `welt.js`, `stumpf` in `geometrie.js`), ohne Überschneidung. Warum: Selbstbauen darf nie an fehlendem Platz scheitern.
+- Gebaut und verlängert wird in der Leiste, während der Zug am Ort steht: Der G-Knopf schaltet durch die Gleise, am Ende steht „+ Gleis“ mit einem Knopf je Fahrtrichtung; das Feld zeigt die Lage gestrichelt. Ein neues Gleis kostet je Ort 300 € mehr als das vorige, ein Stellplatz 150 € bzw. 300 €.
 - Ideen für später: Stellwerk, das Wagen nach Zielen sortiert; Fahrpläne; zweite Lok.
 - Canvas-Farben stehen in `farben.js` statt in `tokens.css`, weil Canvas keine CSS-Variablen liest.
 
-## Geplant
+## Verworfen
 
-- C: Abstellgleise selbst bauen (mit Wahl der Richtung) und einzeln verlängern; Güter brauchen zum Be- und Entladen einen Kran je Gleis.
+- Kräne zum Be- und Entladen: nicht gewünscht; den Fortschritt zeigt der abschmelzende Balken.
+- Eigenes Abkuppel-Fenster beim Tipp auf Bahnhof oder Gleis: nicht gewünscht; der G-Knopf genügt.

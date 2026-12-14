@@ -3,7 +3,7 @@
    Gekuppelt wird nur am Zugende: Der Zug schiebt ins Stumpfgleis, gibt ab oder holt und fährt zurück. */
 import { fahreWeiter, stelleEin } from "./fahren.js";
 import { arbeite, neueNachfrage } from "./fracht.js";
-import { HALT, masse, ORTE, plaetze, prellbock, STRECKEN, SW, WAGEN_LAENGE } from "./welt.js";
+import { gleiseAm, HALT, masse, ORTE, plaetze, prellbock, STRECKEN, SW, WAGEN_LAENGE } from "./welt.js";
 
 export { offen } from "./welt.js";
 
@@ -75,7 +75,7 @@ const bereit = (z) => z.zug.ort !== null && !z.zug.manoever;
 /** Steht der Zug so am Ort, dass dieses Gleis hinter ihm abzweigt? @param {Spiel} z @param {number} gleis */
 export function richtungPasst(z, gleis) {
   const ort = ORTE.find((o) => o.id === z.zug.ort);
-  return !!ort && z.zug.spur[z.zug.spur.length - 1] === `${ort.kante}${ort.gleise[gleis]}`;
+  return !!ort && z.zug.spur[z.zug.spur.length - 1] === `${ort.kante}${gleiseAm(z, ort.id)[gleis]?.richtung}`;
 }
 
 /**
@@ -87,7 +87,7 @@ export function abkoppeln(z, ab, gleis) {
   if (!bereit(z) || !richtungPasst(z, gleis) || anzahl <= 0) return false;
   const ort = /** @type {string} */ (z.zug.ort);
   const liegen = z.gleise[`${ort}:${gleis}`];
-  if (!liegen || liegen.length + anzahl > plaetze(z, ort)) return false;
+  if (!liegen || liegen.length + anzahl > plaetze(z, ort, gleis)) return false;
   rangiere(z, "ab", gleis, anzahl);
   return true;
 }
@@ -114,8 +114,9 @@ function schiebe(z, dt) {
   const ort = /** @type {string} */ (zug.ort);
   const liegen = z.gleise[`${ort}:${m.gleis}`];
   // Vor bringt das Zugende genau an die Wagen im Gleis bzw. an den Prellbock.
-  const { weiche, halt } = masse(ort);
-  const ziel = m.zurueck ? halt : prellbock(z, ort) + (liegen.length + zug.wagen.length) * WAGEN_LAENGE;
+  const { richtung } = gleiseAm(z, ort)[m.gleis];
+  const { weiche, halt } = masse(ort, richtung);
+  const ziel = m.zurueck ? halt : prellbock(z, ort, m.gleis) + (liegen.length + zug.wagen.length) * WAGEN_LAENGE;
   zug.u = naeher(zug.u, ziel, RANGIERTEMPO * dt);
   zug.w = weiche + zug.u;
   if (zug.u !== ziel) return;
@@ -138,7 +139,7 @@ export function tick(z, dt) {
   if (z.zug.manoever) schiebe(z, dt);
   else fahreWeiter(z, dt);
   for (const ort of ORTE) {
-    for (let i = 0; i < ort.gleise.length; i++) {
+    for (let i = 0; i < gleiseAm(z, ort.id).length; i++) {
       for (const id of z.gleise[`${ort.id}:${i}`]) arbeite(z, z.wagen[id], ort.id, dt);
     }
   }

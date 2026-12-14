@@ -8,6 +8,18 @@
   --akzent: #2f7a4a;
   --auf-akzent: #fff;
   --fehler: #b3261e;
+  /* Stellpult der Kleinbahn: dunkle Platte mit Messing, in Hell und Dunkel gleich. */
+  --pult-platte: #2b3531;
+  --pult-messing: #b8964f;
+  --pult-stahl: #c9ced2;
+  --pult-hell: #e9eeea;
+  --pult-aus: #7d8a84;
+  --pult-lampe: #ffd23f;
+  --pult-rot: #d33a2c;
+  /* Maße im Stellpult der Kleinbahn: Tastenhub, Schrift und Drehpunkt des Hebels (SVG-Einheiten). */
+  --pult-hub: 3px;
+  --pult-schrift: 11px;
+  --pult-drehpunkt: 14px 50px;
   --schatten-farbe: rgb(0 0 0 / 0.18);
   --abdeckung: rgb(0 0 0 / 0.4);
   color-scheme: light;

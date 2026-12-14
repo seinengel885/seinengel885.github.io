@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { neuesSpiel } from "../logik.js";
-import { HALT, SW } from "../welt.js";
+import { haltAm, ORTE } from "../welt.js";
 
 /** @param {import("@playwright/test").Page} page @param {string} reihe */
 const wagen = (page, reihe) => page.locator(`[data-reihe="${reihe}"] .eb-wagen b`);
@@ -37,14 +37,43 @@ test("kuppelt ab und wieder an", async ({ page }) => {
   await expect(wagen(page, "gleis0")).toHaveText(["Korn", "Gäste", "Holz"]);
   const holz = await wagen(page, "gleis0").last().boundingBox();
   const reihe = await page.locator('[data-reihe="gleis0"]').boundingBox();
-  expect((reihe?.x ?? 0) + (reihe?.width ?? 0) - (holz?.x ?? 0)).toBeLessThan(110);
+  expect((reihe?.x ?? 0) + (reihe?.width ?? 0) - (holz?.x ?? 0)).toBeLessThan(170);
   await kupplungen(page, "gleis0").first().click();
   await expect(wagen(page, "zug")).toHaveText(["Gäste", "Korn"]);
 });
 
 test("sagt, warum das andere Rangiergleis gerade nicht geht", async ({ page }) => {
-  await page.getByRole("button", { name: "G2" }).click();
+  await page.getByRole("button", { name: /^Gleis 1,/ }).click();
+  await expect(page.locator('[data-reihe="gleis1"]')).toBeVisible();
+  await kupplungen(page, "zug").nth(1).click();
   await expect(page.getByText("zweigt in die andere Richtung ab")).toBeVisible();
+});
+
+test("baut ein Gleis in der gewählten Richtung und behält es nach dem Neuladen", async ({ page }) => {
+  const z = neuesSpiel();
+  z.flaute = true;
+  z.warten = [];
+  z.geld = 1000;
+  // Nur beim ersten Neuladen setzen: Danach zählt, was das Spiel selbst gespeichert hat.
+  await page.addInitScript((stand) => {
+    if (sessionStorage.getItem("gesetzt")) return;
+    sessionStorage.setItem("gesetzt", "1");
+    localStorage.setItem("kleinbahn-v1", stand);
+  }, JSON.stringify(z));
+  await page.reload();
+  await page.getByRole("button", { name: /^Gleis 1,/ }).click();
+  await page.getByRole("button", { name: /^Gleis 2,/ }).click();
+  await page.getByRole("button", { name: /^Gleis für Fahrt nach unten bauen für 300 Euro/ }).click();
+  await expect(page.locator("#eb-geld")).toHaveText("700 €");
+  await expect(page.getByRole("button", { name: /^Gleis 3, 3 von 5/ })).toBeVisible();
+  // Das neue Gleis zweigt in Fahrtrichtung ab: Der ganze Zug passt darauf.
+  await kupplungen(page, "zug").first().click();
+  await expect(page.locator('[data-reihe="gleis2"] .eb-wagen b')).toHaveText(["Gäste", "Korn"]);
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await page.getByRole("button", { name: /^Gleis 1,/ }).click();
+  await page.getByRole("button", { name: /^Gleis 2,/ }).click();
+  await expect(page.locator('[data-reihe="gleis2"] .eb-wagen b')).toHaveText(["Gäste", "Korn"]);
 });
 
 test("fährt mit dem Hebel zum nächsten Ort und behält den Stand nach dem Neuladen", async ({ page }) => {
@@ -71,7 +100,7 @@ test("nimmt einen Tipp an, während ein Wagen lädt", async ({ page }) => {
   z.flaute = true;
   z.zug.ort = "stadt";
   z.zug.spur = ["NW+"];
-  z.zug.w = SW + HALT;
+  z.zug.w = haltAm(ORTE[0], "+");
   z.wagen[z.zug.wagen[1]].typ = "H";
   z.warten = [{ von: "stadt", nach: "dorf", ware: "H" }];
   await page.addInitScript((stand) => localStorage.setItem("kleinbahn-v1", stand), JSON.stringify(z));

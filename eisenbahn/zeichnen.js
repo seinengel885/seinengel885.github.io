@@ -1,11 +1,12 @@
 /* Zeichnet das Spielfeld: Wiese, Gleise, Orte und Fahrzeuge. */
 import { LAND, WARENFARBE } from "./farben.js";
-import { BREITE, fahrzeug, HOEHE, lageHinten, punktAuf } from "./geometrie.js";
+import { BREITE, fahrzeug, HOEHE, lageHinten, punktAuf, richtungsPfeil } from "./geometrie.js";
+import { gleisAngebot } from "./kauf.js";
 import { zeichneOrte } from "./landschaft.js";
 import { abzweige, KANTENNAMEN, laenge, verbinder } from "./netz.js";
 import { neuerRauch, zeichneRauch } from "./rauch.js";
 import { zeichneSignale } from "./signal.js";
-import { masse, ORTE, offen, prellbock, WAGEN_LAENGE } from "./welt.js";
+import { gleiseAm, masse, maxPlaetze, ORTE, offen, prellbock, WAGEN_LAENGE } from "./welt.js";
 
 const rauch = neuerRauch();
 
@@ -59,6 +60,43 @@ function netz() {
   ]);
 }
 
+/** Punkte eines Stumpfgleises ab der Weiche. @param {string} ort @param {number} ende @param {"+"|"-"} richtung @param {number} nr */
+function stumpfPunkte(ort, ende, richtung, nr) {
+  const punkte = [];
+  for (let u = 0; u > ende; u -= 2) punkte.push(fahrzeug(ort, u, richtung, nr));
+  punkte.push(fahrzeug(ort, ende, richtung, nr));
+  return punkte;
+}
+
+/**
+ * Zeigt gestrichelt, wo am Ort das nächste Gleis je Richtung läge, mit dem Pfeil der Fahrtrichtung am Ende.
+ * @param {Stift} c @param {Spiel} z @param {string} ort
+ */
+function vorschau(c, z, ort) {
+  for (const richtung of /** @type {const} */ (["+", "-"])) {
+    if (!gleisAngebot(z, ort, richtung)) continue;
+    const nr = gleiseAm(z, ort).filter((g) => g.richtung === richtung).length;
+    const ende = -(masse(ort).vorlauf + maxPlaetze(ort) * WAGEN_LAENGE);
+    const punkte = stumpfPunkte(ort, ende, richtung, nr);
+    c.strokeStyle = LAND.tinte;
+    c.lineWidth = 2.5;
+    c.setLineDash([5, 4]);
+    linie(c, punkte, 0);
+    c.setLineDash([]);
+    const p = punkte[punkte.length - 1];
+    c.fillStyle = LAND.schild;
+    c.beginPath();
+    c.arc(p.x, p.y, 9, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.fillStyle = LAND.tinte;
+    c.font = "bold 13px system-ui, sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(richtungsPfeil(ort, richtung), p.x, p.y + 0.5);
+  }
+}
+
 /** @param {Stift} c @param {Spiel} z */
 function gleise(c, z) {
   const strecken = netz();
@@ -66,13 +104,10 @@ function gleise(c, z) {
   const enden = [];
   for (const ort of ORTE) {
     if (!offen(z, ort.id)) continue;
-    const ende = prellbock(z, ort.id) - 9;
-    ort.gleise.forEach((_, g) => {
-      const punkte = [];
-      for (let u = 0; u > ende; u -= 2) punkte.push(fahrzeug(ort.id, u, g));
-      punkte.push(fahrzeug(ort.id, ende, g));
+    gleiseAm(z, ort.id).forEach(({ richtung, nr }, g) => {
+      const punkte = stumpfPunkte(ort.id, prellbock(z, ort.id, g) - 9, richtung, nr);
       strecken.push(punkte);
-      enden.push(fahrzeug(ort.id, ende, g));
+      enden.push(punkte[punkte.length - 1]);
     });
   }
   schienen(c, strecken);
@@ -88,14 +123,15 @@ function gleise(c, z) {
 /** Bahnsteig am Halt, zur Feldmitte hin beim Ort. @param {Stift} c @param {import("./welt.js").Ort} ort */
 function bahnsteig(c, ort) {
   const richtung = ort.gleise[0];
-  const seite = ort.kante.length > 1 && richtung === "-" ? 10 : -10;
+  // Gegenüber den Gleisen der anderen Richtung, die neben dem Bahnsteig liegen.
+  const seite = ort.faecher[richtung === "+" ? "-" : "+"].seite * 10;
   c.strokeStyle = LAND.bahnsteig;
   c.lineWidth = 6;
   c.beginPath();
-  const { weiche, halt } = masse(ort.id);
+  const { weiche, halt } = masse(ort.id, richtung);
   for (let w = weiche + 24; w <= weiche + halt + 6; w += 4) {
     const p = punktAuf(`${ort.kante}${richtung}`, w);
-    c.lineTo(p.x + p.dy * seite, p.y - p.dx * seite);
+    c.lineTo(p.x - p.dy * seite, p.y + p.dx * seite);
   }
   c.stroke();
 }
@@ -125,9 +161,9 @@ function wagen(c, z, id, p) {
     const anteil = w.ladung?.anteil ?? 1;
     if (anteil >= 1) return;
     c.fillStyle = LAND.wand;
-    c.fillRect(-7, -10, 14, 3);
+    c.fillRect(-8, -12, 16, 5);
     c.fillStyle = LAND.tinte;
-    c.fillRect(-7, -10, 14 * anteil, 3);
+    c.fillRect(-7, -11, 14 * anteil, 3);
   });
 }
 
@@ -146,25 +182,29 @@ function lok(c, p) {
   });
 }
 
-/** @param {Stift} c @param {Spiel} z @param {number} zeit Bildzeit in Sekunden (für den Rauch) */
-export function zeichne(c, z, zeit) {
+/**
+ * @param {Stift} c @param {Spiel} z @param {number} zeit Bildzeit in Sekunden (für den Rauch)
+ * @param {string|null} [bauOrt] Ort, für den gerade ein neues Gleis zur Wahl steht
+ */
+export function zeichne(c, z, zeit, bauOrt) {
   c.fillStyle = LAND.wiese;
   c.fillRect(0, 0, BREITE, HOEHE);
   gleise(c, z);
   zeichneOrte(c, z);
   for (const ort of ORTE) {
-    for (let g = 0; g < ort.gleise.length; g++) {
+    gleiseAm(z, ort.id).forEach(({ richtung, nr }, g) => {
       z.gleise[`${ort.id}:${g}`].forEach((id, i) => {
-        wagen(c, z, id, fahrzeug(ort.id, prellbock(z, ort.id) + i * WAGEN_LAENGE, g));
+        wagen(c, z, id, fahrzeug(ort.id, prellbock(z, ort.id, g) + i * WAGEN_LAENGE, richtung, nr));
       });
-    }
+    });
   }
   const { zug } = z;
   /** Lage des Fahrzeugs an Position `i` (0 = Lok). @param {number} i */
-  const lage = (i) =>
-    zug.manoever && zug.ort
-      ? fahrzeug(zug.ort, zug.u - i * WAGEN_LAENGE, zug.manoever.gleis)
-      : lageHinten(zug, i * WAGEN_LAENGE);
+  const lage = (i) => {
+    if (!zug.manoever || !zug.ort) return lageHinten(zug, i * WAGEN_LAENGE);
+    const { richtung, nr } = gleiseAm(z, zug.ort)[zug.manoever.gleis];
+    return fahrzeug(zug.ort, zug.u - i * WAGEN_LAENGE, richtung, nr);
+  };
   zug.wagen.forEach((id, i) => {
     wagen(c, z, id, lage(i + 1));
   });
@@ -172,4 +212,5 @@ export function zeichne(c, z, zeit) {
   lok(c, vorn);
   zeichneSignale(c, z);
   zeichneRauch(c, rauch.wolken(zeit, { x: vorn.x + 3 * vorn.dx, y: vorn.y + 3 * vorn.dy }), LAND.rauch);
+  if (bauOrt) vorschau(c, z, bauOrt);
 }

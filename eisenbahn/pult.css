@@ -1,0 +1,121 @@
+/* Stellpult in der gleisfreien Ecke (Größe setzt main.js aus PULT): Pfeil, Hebel, Pfeil. */
+.eb-steuer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--abst-1);
+  padding: var(--abst-1);
+}
+.eb-pfeil,
+.eb-hebel {
+  border: var(--haken-rand) solid var(--pult-messing);
+  border-radius: var(--rad-s);
+  background: var(--pult-platte);
+  box-shadow: 0 var(--pult-hub) 0 var(--schatten-farbe);
+  cursor: pointer;
+}
+.eb-pfeil svg,
+.eb-hebel svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+}
+/* Stelltisch-Taste mit Weichenbild. */
+.eb-pfeil {
+  flex: 1;
+  min-width: calc(var(--tipp) * 0.85);
+  height: var(--tipp);
+  padding: 0;
+}
+.eb-pfeil:active {
+  transform: translateY(var(--haken-rand));
+  box-shadow: 0 1px 0 var(--schatten-farbe);
+}
+.eb-pfeil path {
+  stroke-width: 5;
+}
+.eb-pfeil__aus {
+  stroke: var(--pult-aus);
+}
+.eb-pfeil__an {
+  stroke: var(--pult-hell);
+}
+.eb-pfeil__lampe {
+  fill: var(--pult-aus);
+}
+.eb-pfeil[aria-pressed="true"] {
+  border-color: var(--pult-lampe);
+}
+.eb-pfeil[aria-pressed="true"] .eb-pfeil__an {
+  stroke: var(--pult-lampe);
+}
+.eb-pfeil[aria-pressed="true"] .eb-pfeil__lampe {
+  fill: var(--pult-lampe);
+}
+.eb-pfeil:disabled .eb-pfeil__an {
+  stroke: var(--pult-aus);
+}
+.eb-pfeil:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+/* Fahrhebel von der Seite: oben Voll, unten Stopp. */
+.eb-hebel {
+  flex: none;
+  width: calc(var(--tipp) * 1.2);
+  height: 100%;
+  padding: var(--haken-rand);
+}
+.eb-hebel text {
+  fill: var(--pult-aus);
+  font-size: var(--pult-schrift);
+  font-weight: 700;
+  text-anchor: middle;
+}
+.eb-hebel[aria-checked="false"] text:last-of-type,
+.eb-hebel[aria-checked="true"] text:first-of-type {
+  fill: var(--pult-lampe);
+}
+.eb-hebel__bahn {
+  stroke: var(--pult-messing);
+  stroke-width: 4;
+}
+.eb-hebel__raste {
+  stroke: var(--pult-messing);
+  stroke-width: 2.5;
+}
+.eb-hebel__arm {
+  transform: rotate(48deg);
+  transform-origin: var(--pult-drehpunkt);
+  transition: transform 0.18s ease-out;
+}
+.eb-hebel[aria-checked="true"] .eb-hebel__arm {
+  transform: rotate(-48deg);
+}
+.eb-hebel__stange {
+  stroke: var(--pult-stahl);
+  stroke-width: 6;
+}
+.eb-hebel__klinke {
+  stroke: var(--pult-stahl);
+  stroke-width: 2.5;
+}
+.eb-hebel__griff {
+  fill: var(--pult-rot);
+}
+.eb-hebel__lager {
+  fill: var(--pult-messing);
+}
+.eb-hebel__bolzen {
+  fill: var(--pult-platte);
+}
+@media (prefers-reduced-motion: reduce) {
+  .eb-hebel__arm {
+    transition: none;
+  }
+}

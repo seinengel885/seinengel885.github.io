@@ -2,13 +2,13 @@
    (`NW+`, `NW-`). Ein Stück ist der Kern einer Kante oder ein Verbinder an einem Knoten (`NW+>N+`), alle Streckenzüge. */
 
 export const BREITE = 400;
-export const HOEHE = 540;
+export const HOEHE = 650;
 /** Ecke unten rechts, die frei von Gleisen bleibt: Dort liegt das Stellpult. */
-export const PULT = { x: 222, y: 402 };
+export const PULT = { x: 228, y: 500 };
 /** Abstand vom Knoten, ab dem der Verbinder beginnt. */
 export const KNOTEN_RADIUS = 22;
 /** So weit vor einer Ecke beginnt ihre Rundung. */
-const ECKE = 50;
+const ECKE = 46;
 
 /** @typedef {[number, number]} XY */
 /** @typedef {{ p: XY[], l: number[] }} Linie Punkte und Länge bis dorthin */
@@ -16,11 +16,11 @@ const ECKE = 50;
 /** @typedef {"gerade"|"links"|"rechts"} Weg */
 
 const KNOTEN = /** @type {Record<string, XY>} */ ({
-  N: [220, 20],
-  O: [370, 270],
-  S: [130, 510],
-  W: [30, 270],
-  M: [250, 270],
+  N: [234, 28],
+  O: [365, 354],
+  S: [141, 610],
+  W: [35, 354],
+  M: [234, 354],
 });
 
 /** @param {XY[]} p @returns {Linie} */
@@ -78,19 +78,19 @@ function rund(ecken) {
  */
 const KANTEN = Object.fromEntries(
   /** @type {[string, string, string, XY[]][]} */ ([
-    ["NW", "W", "N", [[30, 20]]],
-    ["NO", "N", "O", [[370, 20]]],
+    ["NW", "W", "N", [[35, 28]]],
+    ["NO", "N", "O", [[365, 28]]],
     [
       "SO",
       "O",
       "S",
       [
-        [370, 370],
-        [212, 370],
-        [190, 510],
+        [365, 425],
+        [231, 425],
+        [211, 610],
       ],
     ],
-    ["SW", "S", "W", [[30, 510]]],
+    ["SW", "S", "W", [[35, 610]]],
     ["N", "N", "M", []],
     ["O", "O", "M", []],
     [
@@ -98,8 +98,8 @@ const KANTEN = Object.fromEntries(
       "S",
       "M",
       [
-        [130, 420],
-        [250, 340],
+        [141, 539],
+        [234, 424],
       ],
     ],
     ["W", "W", "M", []],

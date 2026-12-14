@@ -29,7 +29,4 @@ export function zeigeSteuer(z) {
   }
   const hebel = el("eb-hebel");
   setze(hebel, "aria-checked", String(z.zug.fahrt === "voll"));
-  const griff = /** @type {HTMLElement} */ (hebel.firstElementChild);
-  const text = z.zug.fahrt === "voll" ? "Voll" : "Stopp";
-  if (griff.textContent !== text) griff.textContent = text;
 }

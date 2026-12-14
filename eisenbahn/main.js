@@ -1,7 +1,7 @@
 /* Verdrahtung: Spielschleife, Spielfeld-Größe, Kopfleiste, Speichern. */
 import { meldeServiceWorkerAn } from "../shared/js/sw-anmelden.js";
 import { BREITE, HOEHE } from "./geometrie.js";
-import { zeigeLeiste } from "./leiste.js";
+import { bauOrt, zeigeLeiste } from "./leiste.js";
 import { tick } from "./logik.js";
 import { oeffneAusbau } from "./menue.js";
 import { PULT } from "./netz.js";
@@ -35,7 +35,7 @@ function passeAn() {
 }
 
 function zeige() {
-  zeichne(stift, spiel, vorher / 1000);
+  zeichne(stift, spiel, vorher / 1000, bauOrt(spiel));
   zeigeLeiste(leiste, spiel);
   zeigeSteuer(spiel);
   el("eb-geld").textContent = `${spiel.geld} €`;

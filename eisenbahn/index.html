@@ -14,26 +14,45 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../shared/css/alle.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="pult.css">
 </head>
 <body class="eb-seite">
 <div class="b-sicherheitsstreifen"></div>
 <main class="eb-spiel">
   <header class="eb-kopf">
-    <a class="b-kopf__zurueck" href="../">
+    <a class="b-kopf__zurueck eb-flach" href="../">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" role="img"><title>Zur Startseite</title><path d="M15 6l-6 6 6 6"/></svg>
     </a>
     <strong id="eb-geld" class="eb-geld"></strong>
-    <button type="button" class="b-knopf b-knopf--leise eb-schalter" id="eb-pause" aria-pressed="false">Pause</button>
-    <button type="button" class="b-knopf b-knopf--leise eb-schalter" id="eb-tempo" aria-pressed="false">2×</button>
-    <button type="button" class="b-knopf" id="eb-ausbau">Ausbau</button>
+    <button type="button" class="b-knopf b-knopf--leise eb-schalter eb-flach" id="eb-pause" aria-pressed="false">Pause</button>
+    <button type="button" class="b-knopf b-knopf--leise eb-schalter eb-flach" id="eb-tempo" aria-pressed="false">2×</button>
+    <button type="button" class="b-knopf eb-flach" id="eb-ausbau">Ausbau</button>
   </header>
   <div class="eb-rahmen" id="eb-rahmen">
     <div class="eb-brett">
       <canvas id="eb-feld" aria-label="Streckenplan"></canvas>
       <div class="eb-steuer">
-        <button type="button" class="b-knopf b-knopf--leise eb-pfeil" id="eb-links" aria-label="Am nächsten Abzweig links" aria-pressed="false">↰</button>
-        <button type="button" class="eb-hebel" id="eb-hebel" role="switch" aria-label="Fahrhebel" aria-checked="false"><span class="eb-hebel__griff">Stopp</span></button>
-        <button type="button" class="b-knopf b-knopf--leise eb-pfeil" id="eb-rechts" aria-label="Am nächsten Abzweig rechts" aria-pressed="false">↱</button>
+        <button type="button" class="eb-pfeil" id="eb-links" aria-label="Am nächsten Abzweig links" aria-pressed="false">
+          <svg viewBox="0 0 44 44" aria-hidden="true"><path class="eb-pfeil__aus" d="M22 40V28Q22 14 35 10"/><path class="eb-pfeil__an" d="M22 40V28Q22 14 9 10"/><circle class="eb-pfeil__lampe" cx="9" cy="10" r="4.5"/></svg>
+        </button>
+        <button type="button" class="eb-hebel" id="eb-hebel" role="switch" aria-label="Fahrhebel" aria-checked="false">
+          <svg viewBox="0 0 56 100" aria-hidden="true">
+            <path class="eb-hebel__bahn" d="M33.3 27A30 30 0 0 1 33.3 73"/>
+            <path class="eb-hebel__raste" d="M31 29.8L37.2 22.4M31 70.2L37.2 77.6"/>
+            <g class="eb-hebel__arm">
+              <path class="eb-hebel__stange" d="M14 50H42"/>
+              <path class="eb-hebel__klinke" d="M34 42.5H56"/>
+              <rect class="eb-hebel__griff" x="41" y="44" width="18" height="12" rx="5"/>
+            </g>
+            <circle class="eb-hebel__lager" cx="14" cy="50" r="7"/>
+            <circle class="eb-hebel__bolzen" cx="14" cy="50" r="2.5"/>
+            <text x="28" y="12">VOLL</text>
+            <text x="28" y="96">STOPP</text>
+          </svg>
+        </button>
+        <button type="button" class="eb-pfeil" id="eb-rechts" aria-label="Am nächsten Abzweig rechts" aria-pressed="false">
+          <svg viewBox="0 0 44 44" aria-hidden="true"><path class="eb-pfeil__aus" d="M22 40V28Q22 14 9 10"/><path class="eb-pfeil__an" d="M22 40V28Q22 14 35 10"/><circle class="eb-pfeil__lampe" cx="35" cy="10" r="4.5"/></svg>
+        </button>
       </div>
     </div>
   </div>

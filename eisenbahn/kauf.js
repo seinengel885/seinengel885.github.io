@@ -1,6 +1,6 @@
 /* Was sich mit dem verdienten Geld freischalten lässt. Neue Wagen werden auf den Rangierbahnhof geliefert. */
 import { neuerWagen } from "./logik.js";
-import { MAX_KRAFT, MAX_STUFE, plaetze, WAREN } from "./welt.js";
+import { gleiseAm, grundPlaetze, MAX_KRAFT, maxJeRichtung, maxPlaetze, offen, plaetze, WAREN } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 /** @typedef {import("./welt.js").Ware} Ware */
@@ -8,9 +8,9 @@ import { MAX_KRAFT, MAX_STUFE, plaetze, WAREN } from "./welt.js";
 
 /** Rangiergleis mit freiem Platz, an dem gerade nicht rangiert wird. @param {Spiel} z */
 const freiesGleis = (z) =>
-  [0, 1].find(
+  [...gleiseAm(z, "rangier").keys()].find(
     (i) =>
-      z.gleise[`rangier:${i}`].length < plaetze(z, "rangier") &&
+      z.gleise[`rangier:${i}`].length < plaetze(z, "rangier", i) &&
       !(z.zug.ort === "rangier" && z.zug.manoever?.gleis === i),
   );
 
@@ -48,14 +48,6 @@ function sortiment(z) {
       da: true,
       zeigen: z.tempo < 2,
       kauf: () => void z.tempo++,
-    },
-    {
-      id: "gleise",
-      name: "Längere Abstellgleise",
-      preis: 400 * (z.stufe + 1),
-      da: true,
-      zeigen: z.stufe < MAX_STUFE,
-      kauf: () => void z.stufe++,
     },
     {
       id: "zeche",
@@ -97,5 +89,50 @@ export function kaufe(z, id) {
   if (!a?.da || z.geld < a.preis) return false;
   z.geld -= a.preis;
   a.kauf();
+  return true;
+}
+
+/**
+ * Angebot für einen weiteren Stellplatz; `null`, wenn das Gleis schon ganz ausgebaut ist.
+ * @param {Spiel} z @param {string} ort @param {number} gleis
+ */
+export function platzAngebot(z, ort, gleis) {
+  const hat = plaetze(z, ort, gleis);
+  if (hat >= maxPlaetze(ort)) return null;
+  const preis = 150 * (hat - grundPlaetze(ort) + 1);
+  // Beim Rangieren darf der Prellbock nicht wandern.
+  return { preis, moeglich: z.geld >= preis && !z.zug.manoever };
+}
+
+/** Verlängert das Gleis um einen Platz. @param {Spiel} z @param {string} ort @param {number} gleis */
+export function kaufePlatz(z, ort, gleis) {
+  const a = platzAngebot(z, ort, gleis);
+  if (!a?.moeglich) return false;
+  z.geld -= a.preis;
+  z.mehr ??= {};
+  z.mehr[`${ort}:${gleis}`] = (z.mehr[`${ort}:${gleis}`] ?? 0) + 1;
+  return true;
+}
+
+/**
+ * Angebot für ein weiteres Stumpfgleis in Fahrtrichtung `richtung`; `null`, wenn dort keines mehr hinpasst.
+ * @param {Spiel} z @param {string} ort @param {"+"|"-"} richtung
+ */
+export function gleisAngebot(z, ort, richtung) {
+  if (!offen(z, ort) || gleiseAm(z, ort).filter((g) => g.richtung === richtung).length >= maxJeRichtung(ort))
+    return null;
+  const preis = 300 * ((z.gebaut?.[ort]?.length ?? 0) + 1);
+  // Während des Rangierens wird nicht gebaut.
+  return { preis, moeglich: z.geld >= preis && !z.zug.manoever };
+}
+
+/** Baut das Gleis; es bekommt die nächste Nummer am Ort. @param {Spiel} z @param {string} ort @param {"+"|"-"} richtung */
+export function kaufeGleis(z, ort, richtung) {
+  const a = gleisAngebot(z, ort, richtung);
+  if (!a?.moeglich) return false;
+  z.geld -= a.preis;
+  z.gleise[`${ort}:${gleiseAm(z, ort).length}`] = [];
+  z.gebaut ??= {};
+  z.gebaut[ort] = [...(z.gebaut[ort] ?? []), richtung];
   return true;
 }
