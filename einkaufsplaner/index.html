@@ -321,10 +321,17 @@ body.dragmode #v-week{padding-bottom:110px}
 <script src="../shared/footer.js"></script>
 <script src="rezepte.js"></script>
 <script src="labels.js"></script>
+<script type="module" src="einkauf-start.js"></script>
 <script>
 const VERDICT = {gut:"Gut", ok:"Okay", nein:"Nicht nochmal"};
 const SECTIONS = ["Gemüse & Obst","Vorrat","Kühlregal","Tiefkühl","Drogerie","Sonstiges"];   /* Drogerie seit 1.11. nach Tiefkühl */   /* Gewürze und Konserven sind seit 29.10. „Vorrat“ */   /* Fleisch & Fisch gehört seit 26.10. ins Kühlregal */
 let db = null, canWrite = true;
+/* Einkaufsliste: Zeilen-Tabellen über einkauf-start.js (window.ekStart, unten); bis dahin null */
+let ek = null;
+const ekFehlt=()=>Promise.reject(new Error("Einkaufsliste noch nicht geladen"));
+const shopSet=(id,body)=>ek?ek.einkauf.eintrag.anlegen(ek.alsFelder({...body,id})):ekFehlt();
+const shopUpd=(id,teil)=>ek?ek.einkauf.eintrag.aendern(id,ek.alsFelder(teil)):ekFehlt();
+const shopDel=id=>ek?ek.einkauf.eintrag.loeschen(id):ekFehlt();
 let days = [], items = [], exps = [], openDay = null;
 const refreshers = [];
 /* Live-Abos sauber beenden, wenn die Seite verlassen wird (z. B. Wechsel zu den Rezepten).
@@ -849,7 +856,7 @@ const lineOf=i=>[i.qty,i.name].filter(Boolean).join(" ");
    oder hinten („Milch 1 l“). Ohne Zahl ist alles Name. */
 /* ---------- Zentrale Listen der Einkaufsliste (29.10.) ----------
    Einheiten, Stichwörter je Kategorie und „Immer im Haus“ (wird nicht aus Rezepten übernommen).
-   Gespeichert in der Datenbank unter einstellungen/einkauf.
+   Gespeichert zeilenweise in ek_zuordnungen, ek_vorrat und ek_einheiten (daten/einkauf.js).
    Über die Ansicht „Zuordnung & Einheiten“ (unten im Einkauf) zu sehen und zu ändern. */
 const CHECK=["Tiefkühl","Vorrat","Kühlregal","Gemüse & Obst","Drogerie","Sonstiges"];   /* Prüfreihenfolge, erster Treffer zählt */
 /* Labels je Eintrag samt Geschäfts-Logos: LABELS kommt aus labels.js, die Geschäfte darin aus der Datenbank */
@@ -1179,15 +1186,14 @@ function commitNew(f,next){
   if(name){ const o=addItem(L,S,name,qty,lbExtra(due,tk.lb),orderAfter(L,S,after)); if(addAt) addAt.after=o; }   /* nächste Zeile unter der neuen */
   renderShop(true);
 }
-/* Neuer Eintrag mit eigener id: sofort lokal sichtbar, der nächste Snapshot enthält ihn unter derselben id */
-const newId=p=>`${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`;
+/* Neuer Eintrag mit eigener id (uuid): sofort lokal sichtbar, der nächste Stand enthält ihn unter derselben id */
 function addItem(L,S,name,qty,extra={},order){
   if(order==null) order=orderAfter(L,S,null);
   const {labels:own=[],...rest}=extra;   /* labels nur speichern, wenn es welche gibt */
   const lb=sortLb([...own,...autoLabels(name,qty,S)]);
-  const id=newId("i"), body={name,qty,section:S,list:LIST,checked:false,order,...rest,...(lb.length?{labels:lb}:{})};
+  const id=crypto.randomUUID(), body={name,qty,section:S,list:LIST,checked:false,order,...rest,...(lb.length?{labels:lb}:{})};
   items.push({id,...body});
-  if(db) db.doc("shopping/"+id).set(body).then(()=>refreshers.forEach(f=>f())).catch(fail);
+  shopSet(id,body).catch(fail);
   return order;
 }
 $("#shop").addEventListener("focusout",e=>{
@@ -1250,12 +1256,12 @@ $("#shop").addEventListener("click",async e=>{
     return }
   if(e.target.closest(".sh .cf-no")){ renderShop(); return }
   const yes=e.target.closest(".sh .cf-yes");
-  if(yes&&db){
+  if(yes&&ek){
     const gone=items.filter(i=>i.checked); if(!gone.length) return;
     items=items.filter(i=>!gone.includes(i)); renderShop();
     try{
-      await Promise.all(gone.map(i=>db.doc("shopping/"+i.id).delete())); refreshers.forEach(f=>f());
-      undoBar(`${gone.length} erledigte entfernt`,()=>Promise.all(gone.map(({id,...b})=>db.doc("shopping/"+id).set(b))));
+      await Promise.all(gone.map(i=>shopDel(i.id)));
+      undoBar(`${gone.length} erledigte entfernt`,()=>Promise.all(gone.map(({id,...b})=>shopSet(id,b))));
     }catch(err){fail(err)}
   }
 });
@@ -1433,15 +1439,15 @@ function startDrag(row,x,y){
 /* Eintrag löschen (geleerte Zeile per Zurück-Taste), mit Rückgängig */
 function removeItem(it){
   items=items.filter(i=>i.id!==it.id);
-  const {id,...body}=it; if(!db) return;
-  db.doc("shopping/"+id).delete().then(()=>{refreshers.forEach(f=>f()); undoToast(`„${it.name}“ gelöscht`,id,body)}).catch(fail);
+  const {id,...body}=it; if(!ek) return;
+  shopDel(id).then(()=>{undoToast(`„${it.name}“ gelöscht`,id,body)}).catch(fail);
 }
 /* Löschen rückgängig: 5 s lang; stellt den Eintrag mit derselben id wieder her */
 function undoToast(msg,id,body){
   const t=$("#toast"); t.innerHTML=`${esc(msg)} <button class="undo" type="button">Rückgängig</button>`; t.hidden=false;
   clearTimeout(toast.h); toast.h=setTimeout(()=>{t.hidden=true},5000);
   t.querySelector(".undo").onclick=async()=>{ clearTimeout(toast.h); t.hidden=true;
-    try{await db.doc("shopping/"+id).set(body); refreshers.forEach(f=>f()); toast("Wiederhergestellt")}catch(err){fail(err)} };
+    try{await shopSet(id,body); toast("Wiederhergestellt")}catch(err){fail(err)} };
 }
 /* Fehlende Bereiche als leere Ziele einfügen, ohne vorhandene Zeilen anzufassen */
 function addEmptyDrops(){
@@ -1522,7 +1528,7 @@ async function finishDrag(){
   if(d.onBin){
     items=items.filter(i=>i.id!==it.id); renderShop();
     const {id,...body}=it;
-    try{await db.doc("shopping/"+id).delete(); refreshers.forEach(f=>f()); undoToast(`„${it.name}“ gelöscht`,id,body)}catch(err){fail(err)}
+    try{await shopDel(id); undoToast(`„${it.name}“ gelöscht`,id,body)}catch(err){fail(err)}
     return;
   }
   /* Ziel = wo der Eintrag jetzt steht; unverändert → nichts speichern */
@@ -1544,6 +1550,7 @@ async function finishDrag(){
 }
 /* Speicher */
 async function save(path,data,msg,create){
+  if(path.startsWith("shopping/")){ try{await shopUpd(path.slice(9),data); if(msg) toast(msg)}catch(err){fail(err)} return }
   if(!db) return toast("Speichern geht hier gerade nicht.");
   try{await (create?db.doc(path).set(data):db.doc(path).update(data)); refreshers.forEach(f=>f()); if(msg) toast(msg)}catch(err){fail(err)}
 }
@@ -1623,8 +1630,9 @@ function renderZuo(force){
 }
 async function saveCfg(quiet){
   if(!quiet) renderZuo(true);
-  if(!db) return toast("Speichern geht hier gerade nicht.");
-  try{ await db.doc("einstellungen/einkauf").set({...cfg,geaendert:new Date().toISOString(),geaendert_von:(window.backend?.userName||"")}); refreshers.forEach(f=>f()) }catch(err){fail(err)}
+  if(!ek) return toast("Speichern geht hier gerade nicht.");
+  /* schreibt nur die Zeilen, die sich gegenüber dem geladenen Stand geändert haben */
+  try{ await ek.einkauf.cfgSpeichern(structuredClone(cfg)) }catch(err){fail(err)}
 }
 const cfgList=k=>k==="vorrat"?cfg.vorrat:k==="einheiten"?cfg.einheiten:cfg.kategorien[k.slice(2)];
 function cfgSet(k,list){
@@ -1749,47 +1757,53 @@ window.Einkauf={
   dueOf:id=>items.find(i=>i.rezept===id&&!i.checked&&i.due)?.due||"",
   dueLabel:d=>dueLabel(d), addDays:(d,n)=>addDays(d,n), today:()=>todayStr(),
   async addRecipe({id,name,pers,entries,due}){
-    if(!db){toast("Speichern geht hier gerade nicht.");return false}
+    if(!ek){toast("Speichern geht hier gerade nicht.");return false}
     if(!canWrite){toast("Du kannst diesen Plan nur ansehen.");return false}
     const L=LIST;
     const old=items.filter(i=>i.rezept===id&&!i.checked);
     items=items.filter(i=>!old.includes(i));
     const skip=entries.filter(z=>isStaple(z.name)); entries=entries.filter(z=>!isStaple(z.name));
     const made=entries.map(z=>{
-      const S=guessSec(z.name,z.hint), o=orderAfter(L,S,null), nid=newId("r");
+      const S=guessSec(z.name,z.hint), o=orderAfter(L,S,null), nid=crypto.randomUUID();
       const lb=autoLabels(z.name,z.hint,S);
       const body={name:z.name,qty:z.qty,section:S,list:L,checked:false,order:o,rezept:id,rezeptName:name,pers,...(due?{due}:{}),...(lb.length?{labels:lb}:{})};
       items.push({id:nid,...body}); return {id:nid,body};
     });
     renderShop(); window.Rezepte?.shopChanged?.();
     try{
-      await Promise.all([...made.map(m=>db.doc("shopping/"+m.id).set(m.body)),...old.map(o=>db.doc("shopping/"+o.id).delete())]);
-      refreshers.forEach(f=>f());
+      await Promise.all([...made.map(m=>shopSet(m.id,m.body)),...old.map(o=>shopDel(o.id))]);
     }catch(err){fail(err);return false}
     undoBar(old.length?`Mengen für ${pers} ${pers===1?"Person":"Personen"} aktualisiert`:`${made.length} Zutaten auf der Einkaufsliste${due?" · "+dueLabel(due):""}${skip.length?` · ohne ${skip.map(z=>z.name).join(", ")}`:""}`,async()=>{
-      await Promise.all([...made.map(m=>db.doc("shopping/"+m.id).delete()),...old.map(({id:oid,...b})=>db.doc("shopping/"+oid).set(b))]);
+      await Promise.all([...made.map(m=>shopDel(m.id)),...old.map(({id:oid,...b})=>shopSet(oid,b))]);
     },{label:"Zur Liste",run:()=>showFresh(made.map(m=>m.id))});
     return true;
   }
 };
 
-/* Aufträge von Claude (Sammlung auftraege), z. B. {typ:"einkauf", rezept, pers?, due?}: Rezept auf die Einkaufsliste,
+/* Aufträge von Claude (Tabelle ek_auftraege: rezept_id, personen?, faellig?): Rezept auf die Einkaufsliste,
    genau wie der Einkaufswagen im Rezept. Erst wenn Einkaufsliste und Zuordnungen geladen sind. Ausgeführt wird nur,
    was dieses Gerät selbst löschen konnte – so erledigt ihn bei zwei offenen Geräten nur eines. */
-const orders={list:[],shop:false,cfg:false,busy:false};
+const orders={list:[],shop:false,busy:false};
 async function runOrders(){
-  if(orders.busy||!orders.shop||!orders.cfg||!canWrite) return;
+  if(orders.busy||!orders.shop||!ek||!canWrite) return;
   orders.busy=true;
   try{
     for(let o;(o=orders.list.shift());){
       try{
-        if(!await db.doc("auftraege/"+o.id).delete()) continue;
-        if(o.typ==="einkauf") await window.Rezepte.orderToShop(o);
-        else toast(`Unbekannter Auftrag „${o.typ}“`);
-      }catch(err){ toast(err===404?`Rezept „${o.rezept}“ nicht gefunden`:"Auftrag fehlgeschlagen: "+(err?.message||err)) }
+        /* nur mit Netz und nur, wenn dieses Gerät ihn gelöscht hat */
+        await ek.auftragAusfuehren(o,a=>window.Rezepte.orderToShop({rezept:a.rezept_id,pers:a.personen,due:a.faellig||""}));
+      }catch(err){ toast(err===404?`Rezept „${o.rezept_id}“ nicht gefunden`:"Auftrag fehlgeschlagen: "+(err?.message||err)) }
     }
   }finally{orders.busy=false}
 }
+
+/* Einkaufsliste, Einstellungen der Einkaufsliste und Aufträge: kommen aus einkauf-start.js (lokal zuerst, dann Server) */
+window.ekStart=e=>{
+  ek=e;
+  e.einkauf.abo(st=>{ items=st.eintraege.map(e.alsItem); setCfg(st.cfg); if(view==="zuo") renderZuo();
+    renderShop(); window.Rezepte?.shopChanged?.(); orders.shop=true; runOrders() });
+  e.auftraege(list=>{ orders.list=[...list]; runOrders() });
+};
 
 {
   let tab="week"; try{ tab=localStorage.getItem("tab")||"week" }catch(e){}
@@ -1828,15 +1842,10 @@ async function runOrders(){
   live(db.collection("days").orderBy("date"),
     s=>{gotDays=true;clearTimeout(t0);applySnap(s.docs.map(x=>({id:x.id,...x.data()})))},
     err=>{clearTimeout(t0);status("Fehler beim Laden der Tage: "+(err?.code||"")+" "+(err?.message||err))});
-  live(db.collection("shopping"),
-    s=>{items=s.docs.map(x=>({id:x.id,...x.data()}));renderShop();window.Rezepte?.shopChanged?.();orders.shop=!s.fromCache;$("#aktualisiert").hidden=!s.fromCache;runOrders()},
-    err=>{$("#aktualisiert").hidden=true;$("#shop").innerHTML=`<div class="state"><strong>Einkaufsliste nicht geladen</strong>${esc((err?.code||"")+" "+(err?.message||err))}</div>`});
   live(db.collection("einstellungen"),
     s=>{const doc=id=>s.docs.find(x=>x.id===id)?.data()||null;
-      if(setLogos(doc("logos"))){LBK=Object.fromEntries(LABELS.map(L=>[L.k,L]));renderShop()}
-      setCfg(doc("einkauf")); if(view==="zuo") renderZuo(); orders.cfg=!s.fromCache;runOrders()},
+      if(setLogos(doc("logos"))){LBK=Object.fromEntries(LABELS.map(L=>[L.k,L]));renderShop()} },
     ()=>{});
-  live(db.collection("auftraege"),s=>{orders.list=s.docs.map(x=>({id:x.id,...x.data()}));runOrders()},()=>{});
   live(db.collection("erfahrungen"),
     s=>{exps=s.docs.map(x=>({id:x.id,...x.data()}));if(view==="exp")renderExp()},
     err=>{$("#exp-body").innerHTML=`<div class="state"><strong>Erfahrungen nicht geladen</strong>${esc((err?.code||"")+" "+(err?.message||err))}</div>`});
