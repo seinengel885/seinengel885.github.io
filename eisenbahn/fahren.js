@@ -56,16 +56,19 @@ function folge(stueck, pfeil) {
   return verbinder(stueck, /** @type {string} */ (weiter));
 }
 
-/** Ort, an dem der Zug halten wird oder steht; `null` bei voller Fahrt. @param {Spiel} z */
+/** @param {string} stueck @returns {"+"|"-"} */
+const richtungVon = (stueck) => (stueck.endsWith("+") ? "+" : "-");
+
+/** Ort und Fahrtrichtung, wo der Zug halten wird oder steht; `null` bei voller Fahrt. @param {Spiel} z */
 export function naechsterHalt(z) {
   if (z.zug.fahrt === "voll") return null;
-  if (z.zug.ort) return z.zug.ort;
+  if (z.zug.ort) return { ort: z.zug.ort, richtung: richtungVon(z.zug.spur[z.zug.spur.length - 1]) };
   let stueck = z.zug.spur[z.zug.spur.length - 1];
   let w = z.zug.w;
   let pfeil = /** @type {Weg|null} */ (z.zug.pfeil);
   for (let i = 0; i < 40; i++) {
     const halt = haltVoraus(z, stueck, w);
-    if (halt) return halt.ort;
+    if (halt) return { ort: halt.ort, richtung: richtungVon(stueck) };
     const naechstes = folge(stueck, pfeil);
     if (!stueck.includes(">")) pfeil = null;
     stueck = naechstes;

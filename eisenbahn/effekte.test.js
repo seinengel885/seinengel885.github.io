@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { schalte } from "./fahren.js";
+import { lageHinten } from "./geometrie.js";
 import { neuesSpiel, tick } from "./logik.js";
 import { neuerRauch } from "./rauch.js";
-import { stellung } from "./signal.js";
+import { standort, stellung } from "./signal.js";
+import { haltAm, ORTE } from "./welt.js";
 
 describe("Rauch", () => {
   it("steigt nur auf, wenn die Lok sich bewegt, und verzieht sich wieder", () => {
@@ -33,5 +35,22 @@ describe("Signale", () => {
     schalte(z, "voll");
     tick(z, 0.05);
     expect(stellung(z, "rangier")).toBe("fahrt");
+  });
+});
+
+describe("Standort des Signals", () => {
+  it("ist aus beiden Richtungen vorn an der haltenden Lok", () => {
+    const z = neuesSpiel();
+    z.zeche = true;
+    for (const ort of ORTE) {
+      for (const richtung of /** @type {const} */ (["+", "-"])) {
+        z.zug.ort = ort.id;
+        z.zug.spur = [`${ort.kante}${richtung}`];
+        z.zug.w = haltAm(ort, richtung);
+        const lok = lageHinten(z.zug, 0);
+        const fuss = standort(z, ort);
+        expect(Math.hypot(fuss.x - lok.x, fuss.y - 6 - lok.y), `${ort.id}${richtung}`).toBeLessThan(25);
+      }
+    }
   });
 });

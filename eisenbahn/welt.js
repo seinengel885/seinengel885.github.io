@@ -90,8 +90,18 @@ export const haltAm = (ort, richtung) =>
 /** Ist der Ort befahrbar? @param {Spiel} z @param {string} ort */
 export const offen = (z, ort) => ort !== "zeche" || z.zeche;
 
-/** Stelle jedes Orts im Feld: Bild, Schild und Maß für die Entfernung. */
+/** Stelle jedes Orts im Feld: Bild und Schild. */
 export const PLATZ = /** @type {Record<string, [number, number]>} */ ({
+  stadt: [80, 78],
+  forst: [80, 428],
+  rangier: [108, 196],
+  dorf: [258, 86],
+  zeche: [122, 480],
+  saege: [256, 452],
+});
+
+/** Maß für die Bezahlung, getrennt von der Zeichnung: Ein verschobenes Bild ändert keinen Lohn. */
+const LAGE = /** @type {Record<string, [number, number]>} */ ({
   stadt: [80, 78],
   forst: [80, 428],
   rangier: [108, 196],
@@ -102,7 +112,7 @@ export const PLATZ = /** @type {Record<string, [number, number]>} */ ({
 
 /** Abstand zweier Orte in Stufen von 1 (nah) bis 4. @param {string} a @param {string} b */
 export function entfernung(a, b) {
-  const weg = Math.abs(PLATZ[a][0] - PLATZ[b][0]) + Math.abs(PLATZ[a][1] - PLATZ[b][1]);
+  const weg = Math.abs(LAGE[a][0] - LAGE[b][0]) + Math.abs(LAGE[a][1] - LAGE[b][1]);
   return Math.min(4, Math.max(1, Math.round(weg / 130)));
 }
 

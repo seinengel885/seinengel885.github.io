@@ -45,13 +45,13 @@ describe("Hebel", () => {
 
   it("hält auf Stopp am angekündigten Ort", () => {
     const z = still();
-    expect(naechsterHalt(z)).toBe("rangier");
+    expect(naechsterHalt(z)?.ort).toBe("rangier");
     schalte(z, "voll");
     tick(z, 0.05);
     expect(naechsterHalt(z)).toBeNull();
     schalte(z, "stopp");
-    const angekuendigt = naechsterHalt(z);
-    expect(angekuendigt).not.toBeNull();
+    const angekuendigt = naechsterHalt(z)?.ort;
+    expect(angekuendigt).toBeDefined();
     for (let i = 0; i < 1200 && !z.zug.ort; i++) tick(z, 0.05);
     expect(z.zug.ort).toBe(angekuendigt);
   });
