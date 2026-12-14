@@ -42,6 +42,11 @@ test("kuppelt ab und wieder an", async ({ page }) => {
   await expect(wagen(page, "zug")).toHaveText(["Gäste", "Korn"]);
 });
 
+test("sagt, warum das andere Rangiergleis gerade nicht geht", async ({ page }) => {
+  await page.getByRole("button", { name: "G2" }).click();
+  await expect(page.getByText("zweigt in die andere Richtung ab")).toBeVisible();
+});
+
 test("fährt mit dem Hebel zum nächsten Ort und behält den Stand nach dem Neuladen", async ({ page }) => {
   const hebel = page.getByRole("switch", { name: "Fahrhebel" });
   await hebel.click();

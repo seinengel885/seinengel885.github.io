@@ -99,9 +99,9 @@ function gleisReihe(z, ort, g, anzahl, fertig) {
   );
   if (anzahl > 1) {
     marke.setAttribute("aria-pressed", String(g === wahl));
+    // Gewählt ist immer das Gleis, das zur Fahrtrichtung passt.
     marke.addEventListener("click", () => {
-      wahl = g;
-      fertig();
+      if (!richtungPasst(z, g)) toast(FALSCH);
     });
   }
   const frei = Math.max(0, plaetze(z, ort) - ids.length);
