@@ -1,6 +1,6 @@
 ---
 name: neue-app
-description: Legt eine neue App im Projekt an (Kopie von _vorlage/ mit eigenem Präfix, Startseiten-Karte, Icons, Migration, Vorschau). Verwenden, wenn eine neue App entstehen soll.
+description: Legt eine neue App im Projekt an (Kopie von _vorlage/ mit eigenem Präfix, Startseiten-Karte, Icons, Migration). Verwenden, wenn eine neue App entstehen soll.
 ---
 
 # Neue App anlegen
@@ -32,7 +32,6 @@ Nichts Persönliches ins Repo (Namen, Bezüge, Orte nur in der Datenbank). Im Zw
    - `npm run check` ist erst nach diesem Schritt (Migration + Typen) wieder grün.
 6. **Typen:** Zeilen-/Einfügetypen immer aus `shared/types/db.d.ts` (`Tables<'x'>`, `TablesInsert<'x'>`), nie handgeschriebene Typedefs (sonst fehlen Spalten wie `app`).
 7. **Tests anpassen:** Inhalt der Vorlage (Felder, Texte, Demo-Daten, e2e-Abläufe) an die App anpassen; Vorlagen-Tests nicht blind stehen lassen. `npm run check`, danach `npm run e2e`.
-8. **Vorschau:** `node tools/vorschau-app.mjs <ordner> <ziel>` (Ziel leer oder mit Marker `.vorschau-app`), mit dem Artifact-Tool veröffentlichen (`file_path` = `<ziel>/index.html`, `root` = `<ziel>`, `files` = ausgegebene Liste). Link in `CLAUDE.md` unter „Vorschau“ eintragen.
 
 ## Regeln
 - Farben, Abstände, Radien, Schriftgrößen nur als `var(--…)`; gemeinsame Klassen `.b-…`, eigene mit dem CSS-Präfix. Höchstens 300 Zeilen je JS-/CSS-Datei, kein Inline-JS/-CSS.

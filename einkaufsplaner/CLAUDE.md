@@ -5,10 +5,6 @@
 - Daten: Tabellen `ek_*` (Einträge, Vorschläge, Zuordnungen, Vorrat, Einheiten, Tage, Erfahrungen, Rezepte, Zutaten, Bilder,
   Herzen, Lieblinge, Logos, Merkmale, Einstellungen, Aufträge), Verlauf in `kern_verlauf`, Fotos im privaten Bucket `bilder`.
   Konflikt bei „abgehakt“: im Zweifel bleibt der Eintrag offen.
-- **Vorschau:** `node tools/vorschau-app.mjs einkaufsplaner <scratchpad>/vorschau` baut die Seite im Demo-Modus
-  (erfundene Beispieldaten aus `daten/demo.js`, keine Anmeldung, nichts geht an Supabase) und gibt die Dateiliste aus.
-  Immer dieselbe Vorschau aktualisieren: https://claude.ai/artifact/2c352bzY4g3bf9WPx6eTmG (Einkaufsplaner); in einer neuen Sitzung erst mit
-  `action: "read"` lesen, dann mit `url` veröffentlichen.
 - Rezept-Regeln stehen nur in der Datenbank: `ek_einstellungen` Schlüssel `regeln` = `{html}` (dort unter „Technik für Claude“ auch Felder und Abläufe);
   die App zeigt sie unter „Regeln“. Ändern gezielt per SQL. Ebenso dort `logo_defs`; Logos, Herzen und Merkmale in `ek_logos`, `ek_herzen`, `ek_merkmale`.
 - **Rezept auf die Einkaufsliste:** nicht selbst in `shopping` schreiben, sondern einen Auftrag anlegen:

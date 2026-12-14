@@ -2,8 +2,6 @@
 
 Handyspiel im Hochformat, ohne Anmeldung und Datenbank; der Spielstand liegt im Browser (`speicher.js`).
 
-Keine Artifact-Vorschau (Ausnahme von der Repo-Regel): getestet wird lokal und live. Warum: die Vorschau kostet Zeit und Tokens ohne Nutzen.
-
 ## Festlegungen
 
 - Realismus: Züge wenden nie, Wagen erscheinen oder verschwinden nicht, An- und Abkuppeln nur am Zugende und nur auf Stumpfgleisen. Warum: macht die Reihenfolge der Wagen zum Kern des Spiels.

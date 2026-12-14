@@ -41,14 +41,10 @@
 - Jede Tabelle: RLS über `private.is_allowed()`, Kommentare an Tabelle und Spalten, Verlauf eingeschaltet.
 - Sicherung: täglich per GitHub Actions im privaten Repo `seinengel885/backups` (`.github/workflows/sicherung.yml`: pg_dump + Fotos, mit Wiederherstellungsprobe); auf Zuruf dort „Run workflow“ (aktiv ab erstem grünen Lauf auf main von backups).
 
-## Vorschau und Live-Gang
+## Testen und Live-Gang
 - Claude arbeitet lokal, testet selbst (Playwright; Testserver siehe `testen.md` im App-Wissen).
   Nur in der Home-Bildschirm-App Sichtbares (z. B. Tastatur): Bildschirmfotos aus Playwright.
-- Vorschau: Artifact-Tool, `file_path` = `<ziel>/index.html`, `root` = `<ziel>`, `files` = Dateiliste; immer dieselbe Vorschau je App aktualisieren (neue Sitzung: erst `action: "read"`, dann mit `url` veröffentlichen).
-  Bau für alle Apps: `node tools/vorschau-app.mjs <ordner> <ziel>`; Link der Einkaufsplaner-Vorschau in `einkaufsplaner/CLAUDE.md`.
-  Vorlage-App (`_vorlage`): Link: https://claude.ai/artifact/ARby6KU2ED3z24NKthU2Bv
-- **Ungefragt:** Vor jeder Antwort, die eine Änderung am Code meldet, die Vorschau neu bauen und veröffentlichen, und den Link in der ersten Antwort jeder Sitzung nennen.
-  Der Nutzer kommentiert direkt in der Vorschau; diese Kommentare kommen als „Artifact comment“ hier an und werden im jeweiligen Thread beantwortet.
+- **Keine Artefakt-Vorschau:** Etwas ist entweder ein Artefakt oder eine App, nie beides.
 - Ist eine Änderung fertig und getestet, fragt Claude, ob sie live gehen soll. Nach Zustimmung direkt auf `main` pushen (GitHub Pages liefert von `main` aus) –
   ohne Pull Request, ohne weitere Branches. Vorher `git fetch origin main` und `origin/main` mergen, nie mit force pushen. Den Arbeitsbranch darf Claude jederzeit pushen (Sicherung).
 - **Bei jedem Push auf `main`: `shared/version.js` ergänzen**: oben in `SITE_VERSIONEN` einen Eintrag mit der nächsten `nr`, `stand` (Zeit Europe/Berlin) und `was` (kurz, was neu ist). Näheres: `docs/architektur.md`.
