@@ -95,6 +95,18 @@ test("gemerkter Name: Anmeldung wartet nicht auf den Server (langsames Netz), Na
   expect(localStorage.getItem("haus-name")).toBe("Probe-Neu");
 });
 
+test("offline mit gespeicherter Sitzung: wartet nicht auf getSession (Token-Erneuerung hängt ohne Netz)", async () => {
+  localStorage.setItem("haus-auth", JSON.stringify(SITZUNG));
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  sb.auth.getSession = () => new Promise(() => {});
+  sb.from = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const person = await anmelden();
+  expect(person).toMatchObject({ id: "1", email: "probe@example.invalid" });
+  expect(document.querySelector("#anmeldung")).toBeNull();
+});
+
 test("Fehler ohne Netzbezug: auch mit gespeicherter Sitzung erscheint die Maske", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   localStorage.setItem("haus-auth", JSON.stringify(SITZUNG));

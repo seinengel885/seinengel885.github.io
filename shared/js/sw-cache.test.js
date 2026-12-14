@@ -102,7 +102,7 @@ function abruf(url, mode = "no-cors", cache = "default") {
 }
 
 describe("behandle", () => {
-  /** @param {(url: string) => Promise<Response>} netz */
+  /** @param {(url: string, init?: any) => Promise<Response>} netz */
   const umgebung = (netz) => {
     const caches = speicherAttrappe();
     const g = /** @type {any} */ (globalThis);
@@ -197,6 +197,21 @@ describe("behandle", () => {
     expect(await (await neu.match(`${SCOPE}app.css`))?.text()).toBe(`frisch ${SCOPE}app.css`);
     expect(await neu.match(`${SCOPE}index.html`)).toBeDefined();
     expect(await neu.match("https://probe.example/andere/x.js")).toBeUndefined();
+  });
+
+  it("install holt am HTTP-Cache vorbei (sonst landet nach einem Update die alte Datei im neuen Speicher)", async () => {
+    /** @type {any[]} */
+    const optionen = [];
+    umgebung(async (/** @type {any} */ _u, /** @type {any} */ o) => {
+      optionen.push(o);
+      return new Response("x");
+    });
+    /** @type {Promise<unknown>[]} */
+    const warten = [];
+    c.behandle({ type: "install", waitUntil: (/** @type {Promise<unknown>} */ p) => warten.push(p) }, 3);
+    await Promise.all(warten);
+    expect(optionen.length).toBeGreaterThan(0);
+    expect(optionen.every((o) => o?.cache === "reload")).toBe(true);
   });
 
   it("activate löscht nur alte Speicher dieser App; andere Apps und Fremdes bleiben", async () => {

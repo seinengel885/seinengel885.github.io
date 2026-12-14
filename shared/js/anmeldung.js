@@ -200,7 +200,20 @@ export async function anmelden() {
   sb.auth.onAuthStateChange((/** @type {string} */ ereignis) => {
     if (ereignis === "SIGNED_OUT") location.reload();
   });
-  const { data, error } = await sb.auth.getSession();
+  // Mit gespeicherter Sitzung nicht auf eine Token-Erneuerung warten, die ohne (oder mit wackligem) Netz bis zu 30 s
+  // wiederholt wird: offline sofort, sonst höchstens 4 s.
+  const gespeichert = gespeicherteSitzung();
+  const zuLange = {
+    data: { session: null },
+    error: { name: "AuthRetryableFetchError", message: "Zeitüberschreitung" },
+  };
+  const { data, error } =
+    gespeichert && navigator.onLine === false
+      ? zuLange
+      : await Promise.race([
+          sb.auth.getSession(),
+          ...(gespeichert ? [new Promise((fertig) => setTimeout(() => fertig(zuLange), 4000))] : []),
+        ]);
   // Offline gilt die gespeicherte Person als angemeldet; die Maske erscheint nur ohne gespeicherte Sitzung.
   const vorhanden = data?.session ?? (istNetzfehler(error) ? gespeicherteSitzung() : null);
   if (error && !vorhanden) console.error("Sitzung konnte nicht gelesen werden:", error);

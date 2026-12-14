@@ -1,12 +1,13 @@
 -- Umzug des Einkaufsplaners von public.docs (app = 'einkaufsplan') in die ek_-Tabellen.
 -- Zuerst sperrt ein Trigger Schreibzugriffe der alten App auf docs (alte Geräte melden „Bitte App neu laden“),
--- dann werden die Daten kopiert. Die docs-Zeilen bleiben unverändert stehen (Löschen erst nach Bestätigung).
+-- ausgenommen die Zwischenablage collection = 'import' (Rezept-Import über Chrome), dann werden die Daten kopiert. Die docs-Zeilen bleiben unverändert stehen (Löschen erst nach Bestätigung).
 -- Reihenfolgen: Tabellen ohne eigene Reihenfolge sortiert die App nach erstellt_am, daher je Zeile um 1 ms versetzt.
 
 create function private.docs_einkaufsplan_gesperrt() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if coalesce(new.app, old.app) = 'einkaufsplan' then
+  if (tg_op <> 'DELETE' and new.app = 'einkaufsplan' and new.collection <> 'import')
+    or (tg_op <> 'INSERT' and old.app = 'einkaufsplan' and old.collection <> 'import') then
     raise exception 'Bitte App neu laden';
   end if;
   return coalesce(new, old);
@@ -81,11 +82,14 @@ begin
   where app = 'einkaufsplan' and collection = 'einstellungen' and id = 'regeln';
 
   -- Einkaufsliste und ihre Einstellungen
-  insert into public.ek_eintraege (liste, name, menge, kategorie, logos, abgehakt, reihenfolge)
-  select data->>'list', data->>'name', coalesce(data->>'qty', ''), data->>'section',
-    coalesce((select array_agg(x) from jsonb_array_elements_text(coalesce(data->'labels', '[]')) x), '{}'),
-    coalesce((data->>'checked')::boolean, false), coalesce((data->>'order')::numeric, 0)
-  from public.docs where app = 'einkaufsplan' and collection = 'shopping';
+  insert into public.ek_eintraege (liste, name, menge, kategorie, logos, abgehakt, reihenfolge,
+    rezept_id, rezept_name, personen, faellig)
+  select d.data->>'list', d.data->>'name', coalesce(d.data->>'qty', ''), d.data->>'section',
+    coalesce((select array_agg(x) from jsonb_array_elements_text(coalesce(d.data->'labels', '[]')) x), '{}'),
+    coalesce((d.data->>'checked')::boolean, false), coalesce((d.data->>'order')::numeric, 0),
+    (select r.id from public.ek_rezepte r where r.slug = d.data->>'rezept'), nullif(d.data->>'rezeptName', ''),
+    nullif(round(nullif(d.data->>'pers', '')::numeric), 0)::int, nullif(d.data->>'due', '')::date
+  from public.docs d where d.app = 'einkaufsplan' and d.collection = 'shopping';
 
   insert into public.ek_vorschlaege (kategorie, name, logos, reihenfolge, erstellt_am)
   select k.kat, n.name,
@@ -120,4 +124,20 @@ begin
   select data->>'kategorie', coalesce(data->>'titel', ''), coalesce(data->>'text', ''), data->>'bew',
     (data->>'woche')::int, coalesce((data->>'order')::numeric, 0), coalesce((data->>'catOrder')::numeric, 0)
   from public.docs where app = 'einkaufsplan' and collection = 'erfahrungen';
+
+  -- Zählprobe: bricht ab (nichts wird übernommen), wenn etwas nicht zugeordnet werden konnte.
+  if (select count(*) from public.docs where app = 'einkaufsplan' and collection = 'rezepte') <> (select count(*) from public.ek_rezepte)
+    or (select count(*) from public.docs, jsonb_array_elements(data->'zutaten') z where app = 'einkaufsplan' and collection = 'rezepte' and z ? 'nw')
+      <> (select count(*) from public.ek_zutaten where naehrwert_id is not null)
+    or (select count(*) from public.docs where app = 'einkaufsplan' and collection = 'bilder') <> (select count(*) from public.ek_bilder)
+    or (select count(*) from public.docs, jsonb_each(data) j where app = 'einkaufsplan' and collection = 'lieblinge' and j.value = 'true')
+      <> (select count(*) from public.ek_lieblinge)
+    or (select count(*) from public.docs where app = 'einkaufsplan' and collection = 'days' and coalesce(data->>'recipe', '') <> '')
+      <> (select count(*) from public.ek_tage where rezept_id is not null)
+    or (select count(*) from public.docs where app = 'einkaufsplan' and collection = 'shopping' and coalesce(data->>'rezept', '') <> '')
+      <> (select count(*) from public.ek_eintraege where rezept_id is not null)
+    or exists (select 1 from public.ek_rezepte r, unnest(r.merkmale) m where m not in (select feld from public.ek_merkmale))
+  then
+    raise exception 'Umzug: Zählprobe weicht ab';
+  end if;
 end $$;

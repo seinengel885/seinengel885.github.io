@@ -60,7 +60,8 @@
    * @returns {Promise<Response>}
    */
   async function holeUndSpeichere(speicher, anfrage) {
-    const antwort = await g.fetch(anfrage);
+    // Listen (install, Seite) am HTTP-Cache vorbei holen: sonst kann nach einem Update die alte Datei im neuen Speicher landen.
+    const antwort = await (typeof anfrage === "string" ? g.fetch(anfrage, { cache: "reload" }) : g.fetch(anfrage));
     // Nur vollständige Antworten (keine Teilantworten, put wirft bei 206); umgeleitete nicht, Navigationen dürfen
     // sie nicht aus dem Speicher bekommen.
     const teil = typeof anfrage !== "string" && anfrage.headers?.has("range");

@@ -65,3 +65,29 @@ test("abgleichen lässt Aufträge unbekannter Tabellen (noch ohne Regeln) liegen
   expect(sb.from).not.toHaveBeenCalled();
   expect(await wartend(lokal)).toBe(1);
 });
+
+test("hängender Eintrag ohne Fehlercode blockiert die übrigen nicht und fällt nach 5 Versuchen weg", async () => {
+  const lokal = await oeffneLokal("sync-gift");
+  await lokal.einreihen("t", { art: "anlegen", id: "1", werte: { id: "1" }, zeit });
+  await lokal.einreihen("t", { art: "anlegen", id: "2", werte: { id: "2" }, zeit });
+  const sb = {
+    from: () => ({
+      upsert: async (/** @type {any} */ w) =>
+        w.id === "1" ? { error: { code: "", message: "Bad Gateway" } } : { data: null, error: null },
+    }),
+  };
+  const regeln = new Map([["t", {}]]);
+  expect(await abgleichen(sb, lokal, regeln)).toEqual({ uebertragen: 1, verworfen: 0 });
+  for (let i = 0; i < 3; i++) await abgleichen(sb, lokal, regeln);
+  expect(await wartend(lokal)).toBe(1);
+  expect(await abgleichen(sb, lokal, regeln)).toEqual({ uebertragen: 0, verworfen: 1 });
+  expect(await wartend(lokal)).toBe(0);
+});
+
+test("Verbindungsfehler bei angeblich vorhandenem Netz verwerfen nie", async () => {
+  const lokal = await oeffneLokal("sync-wackel");
+  await lokal.einreihen("t", { art: "anlegen", id: "1", werte: { id: "1" }, zeit });
+  const sb = { from: () => ({ upsert: async () => ({ error: { code: "", message: "TypeError: Load failed" } }) }) };
+  for (let i = 0; i < 8; i++) await abgleichen(sb, lokal, new Map([["t", {}]]));
+  expect(await wartend(lokal)).toBe(1);
+});

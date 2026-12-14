@@ -24,6 +24,31 @@ export function istNetzfehler(fehler) {
   );
 }
 
+/** Fehlertext einer abgebrochenen Verbindung (Chrome, Firefox, Safari). */
+const VERBINDUNG = /fetch|network|load failed/i;
+
+/** Höchstzahl erfolgloser Versuche bei vorhandenem Netz und Fehler ohne Code (z. B. Gateway-Fehler). */
+const MAX_VERSUCHE = 5;
+
+/** Erfolglose Versuche je Zeile („tabelle id“) in dieser Sitzung. */
+const fehlversuche = new Map();
+
+/**
+ * Bleibt ein Auftrag trotz Netz hängen? Dann blockiert er die übrigen nicht; ohne Hinweis auf eine
+ * abgebrochene Verbindung fällt er nach `MAX_VERSUCHE` weg.
+ * @param {any} fehler
+ * @param {string} schluessel
+ * @returns {"warten" | "spaeter" | "verwerfen"}
+ */
+function nachFehler(fehler, schluessel) {
+  if (!istNetzfehler(fehler)) return "verwerfen";
+  if (globalThis.navigator?.onLine === false || String(fehler?.code ?? "").startsWith("PGRST30")) return "warten";
+  if (fehler instanceof TypeError || VERBINDUNG.test(String(fehler?.message ?? ""))) return "spaeter";
+  const n = (fehlversuche.get(schluessel) ?? 0) + 1;
+  fehlversuche.set(schluessel, n);
+  return n >= MAX_VERSUCHE ? "verwerfen" : "spaeter";
+}
+
 /** Daten einer Supabase-Antwort; deren Fehler wird geworfen. */
 const daten = (/** @type {{ data?: any, error?: any }} */ antwort) => {
   if (antwort.error) throw antwort.error;
@@ -105,7 +130,8 @@ async function schritt(sb, name, a, regeln) {
 /**
  * Überträgt die Warteschlange: je Zeile verdichtet, in Reihenfolge der ersten Änderung.
  * Aufträge von Tabellen ohne Eintrag in `tabellen` bleiben liegen.
- * Netzfehler brechen ab (Rest bleibt); andere Fehler verwerfen den Auftrag.
+ * Ohne Netz bricht der Lauf ab (Rest bleibt); Fehler ohne Code bei Netz überspringen den Auftrag (siehe `nachFehler`);
+ * andere Fehler verwerfen ihn.
  * @param {any} sb Supabase-Client
  * @param {Lokal} lokal
  * @param {Map<string, Regeln>} tabellen Konfliktregeln je Tabelle
@@ -119,7 +145,7 @@ export async function abgleichen(sb, lokal, tabellen) {
     const schluessel = JSON.stringify([e.tabelle, e.id]);
     gruppen.set(schluessel, [...(gruppen.get(schluessel) ?? []), e]);
   }
-  for (const teil of gruppen.values()) {
+  for (const [schluessel, teil] of gruppen) {
     const name = teil[0]?.tabelle ?? "";
     const regeln = tabellen.get(name);
     // Tabelle in dieser Sitzung noch nicht geöffnet: ohne ihre Regeln nicht zusammenführen, Aufträge bleiben.
@@ -130,11 +156,14 @@ export async function abgleichen(sb, lokal, tabellen) {
         if (!(await schritt(sb, name, auftrag, regeln))) continue;
         ergebnis.uebertragen++;
       } catch (fehler) {
-        if (istNetzfehler(fehler)) return ergebnis;
+        const folge = nachFehler(fehler, schluessel);
+        if (folge === "warten") return ergebnis;
+        if (folge === "spaeter") continue;
         console.error(`Änderung an „${name}“ verworfen:`, fehler);
         ergebnis.verworfen++;
       }
     }
+    fehlversuche.delete(schluessel);
     await lokal.erledigt(teil.map((e) => e.nr));
   }
   return ergebnis;

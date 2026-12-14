@@ -9,9 +9,11 @@ Für meinen Einkaufsplaner Rezeptfotos und Rezeptdaten von Websites holen, die a
 Neuer Tab: https://seinengel885.github.io/einkaufsplaner/ (ich bin angemeldet). javascript_tool:
 (()=>{if(window.__imp)return "schon bereit";window.__imp=1;
 addEventListener("message",async e=>{const m=e.data;if(e.source!==window.__w||!m||!m.einkauf)return;const s=e.source,ok=t=>s.postMessage({einkaufOk:t},"*");
-try{const db=await backend.use("db");if(m.bild){const up=await (await backend.use("assets")).upload(m.bild);
-await db.doc("bilder/"+m.id).set({asset:up.id,quelle:m.quelle,geaendert:new Date().toISOString()});ok(`Foto ${m.id} ok ${Math.round(m.bild.size/1024)} KB`)}
-else{await db.doc("import/"+m.id).set(m.daten);ok(`Import ${m.id} ok`)}}catch(err){ok(`FEHLER ${m.id}: ${err.message||err}`)}});
+try{const {client}=await import("../shared/js/supabase.js"),{oeffneFotos}=await import("./daten/fotos.js"),sb=client();
+if(m.bild){const r=(await sb.from("ek_rezepte").select("id").eq("slug",m.id).maybeSingle()).data;if(!r)throw new Error("kein Rezept mit dieser id");
+const up=await oeffneFotos(sb,"bilder","einkaufsplan").hochladen(m.bild);
+const {error}=await sb.from("ek_bilder").upsert({rezept_id:r.id,asset:up.id,quelle:m.quelle},{onConflict:"rezept_id"});if(error)throw error;ok(`Foto ${m.id} ok ${Math.round(m.bild.size/1024)} KB`)}
+else{const {error}=await sb.from("docs").upsert({app:"einkaufsplan",collection:"import",id:m.id,data:m.daten});if(error)throw error;ok(`Import ${m.id} ok`)}}catch(err){ok(`FEHLER ${m.id}: ${err.message||err}`)}});
 const p=document.createElement("div");p.id="imp";p.style.cssText="position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#fff;border:2px solid #333;padding:8px;font:16px sans-serif";
 p.innerHTML='<input id="impurl" style="width:70%;font-size:16px" placeholder="URL"> <button id="impgo" style="font-size:16px">Öffnen</button>';
 document.body.append(p);document.getElementById("impgo").onclick=()=>{window.__w=window.open(document.getElementById("impurl").value,"imp")};return "bereit";})()
