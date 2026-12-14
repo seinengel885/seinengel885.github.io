@@ -10,7 +10,7 @@
    der Service Worker für den Start ohne Netz bleibt.
    Die Migration der Vorlage wird nicht kopiert (Skill `schema-aenderung`). */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
@@ -60,7 +60,7 @@ function lies(wurzel, ordner = wurzel) {
   return readdirSync(ordner).flatMap((n) => {
     const p = join(ordner, n);
     if (statSync(p).isDirectory()) return lies(wurzel, p);
-    const pfad = relative(wurzel, p);
+    const pfad = relative(wurzel, p).split(sep).join("/"); // mit „/“ verglichen (PUSH_DATEIEN, e2e/…)
     return [{ pfad, inhalt: TEXT.test(n) ? readFileSync(p, "utf8") : readFileSync(p) }];
   });
 }

@@ -90,7 +90,7 @@ function liste(ziel, ordner = ziel) {
   for (const n of readdirSync(ordner)) {
     const p = join(ordner, n);
     if (statSync(p).isDirectory()) Object.assign(files, liste(ziel, p));
-    else if (n !== "index.html" || ordner !== ziel) files[relative(ziel, p)] = p;
+    else if (n !== "index.html" || ordner !== ziel) files[relative(ziel, p).split(sep).join("/")] = p;
   }
   return files;
 }
@@ -125,7 +125,7 @@ export function baue(ordner, ziel) {
   rmSync(ziel, { recursive: true, force: true });
   mkdirSync(join(ziel, "shared"), { recursive: true });
   writeFileSync(join(ziel, MARKER), "Von tools/vorschau-app.mjs erzeugt; darf überschrieben werden.\n");
-  cpSync(quelle, ziel, { recursive: true, filter: (p) => !/\.test\.js$|\/e2e(\/|$)|\.spec\.js$/.test(p) });
+  cpSync(quelle, ziel, { recursive: true, filter: (p) => basename(p) !== "e2e" && !/\.(test|spec)\.js$/.test(p) });
   for (const f of ["css", "js", "vendor", "config.js", "version.js", "footer.js"]) {
     cpSync(join(wurzel, "shared", f), join(ziel, "shared", f), {
       recursive: true,

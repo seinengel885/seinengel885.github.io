@@ -58,9 +58,10 @@ describe("pruefeZiel mit echten Ordnern", () => {
   it("löst Symlinks auf: Link auf die Repo-Wurzel wird abgelehnt", () => {
     const wurzel = neu();
     const link = join(neu(), "link");
-    symlinkSync(wurzel, link);
-    expect(() => pruefeZiel(wurzel, join(wurzel, "_vorlage"), link)).toThrow();
-    expect(() => pruefeZiel(wurzel, join(wurzel, "_vorlage"), join(link, "unter"))).toThrow();
+    // „junction“: Ordner-Link, den Windows ohne Sonderrechte erlaubt; andere Systeme ignorieren den Typ.
+    symlinkSync(wurzel, link, "junction");
+    expect(() => pruefeZiel(wurzel, join(wurzel, "_vorlage"), link)).toThrow(/nicht erlaubt/);
+    expect(() => pruefeZiel(wurzel, join(wurzel, "_vorlage"), join(link, "unter"))).toThrow(/nicht erlaubt/);
   });
 });
 
@@ -81,6 +82,13 @@ describe("baue", () => {
     baue("_vorlage", ziel);
     expect(existsSync(join(ziel, "zusatz.txt"))).toBe(false);
     expect(readFileSync(join(ziel, "main.js"), "utf8")).not.toContain("../shared/");
+  });
+  it("lässt e2e weg und nennt Dateien mit / als Trenner", () => {
+    const ziel = join(mkdtempSync(join(tmpdir(), "vorschau-test-")), "v");
+    const { files } = baue("_vorlage", ziel);
+    expect(existsSync(join(ziel, "e2e"))).toBe(false);
+    expect(Object.keys(files)).toContain("icons/icon-192.png");
+    for (const pfad of Object.keys(files)) expect(pfad).not.toContain("\\");
   });
   it("verweigert ein fremdes Ziel und lässt es unberührt", () => {
     const ziel = mkdtempSync(join(tmpdir(), "vorschau-test-"));
