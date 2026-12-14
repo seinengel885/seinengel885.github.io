@@ -138,7 +138,7 @@ describe("Fracht", () => {
     const z = still();
     z.zug.ort = "dorf";
     const korn = z.wagen[z.zug.wagen[1]];
-    korn.ladung = { von: "rangier", nach: "dorf", ware: "K", seit: -1000, anteil: 1 };
+    korn.ladung = { von: "stadt", nach: "dorf", ware: "K", seit: -1000, anteil: 1 };
     lauf(z, 3);
     expect(korn.ladung?.anteil).toBeCloseTo(0.5, 1);
     expect(z.geld).toBe(10);
@@ -151,7 +151,7 @@ describe("Fracht", () => {
     const z = still();
     z.zug.ort = "dorf";
     const korn = z.wagen[z.zug.wagen[1]];
-    korn.ladung = { von: "rangier", nach: "dorf", ware: "K", seit: -1000, anteil: 0.5 };
+    korn.ladung = { von: "stadt", nach: "dorf", ware: "K", seit: -1000, anteil: 0.5 };
     lauf(z, 4);
     expect(korn.ladung).toBeNull();
     expect(z.geld).toBe(10);

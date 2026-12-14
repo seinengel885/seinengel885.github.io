@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fahrzeug, lageHinten, punktAuf } from "./geometrie.js";
 import { abzweige, BREITE, HOEHE, laenge, verbinder } from "./netz.js";
-import { haltAm, ORTE, SW, UEBERGANG, WAGEN_LAENGE } from "./welt.js";
+import { HALT, haltAm, ORTE, PLATZ, SW, UEBERGANG, WAGEN_LAENGE } from "./welt.js";
 
 /** @param {{x: number, y: number}} a @param {{x: number, y: number}} b */
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -71,6 +71,20 @@ describe("Orte", () => {
           expect(gleich, `${ort.id}:${g} bei ${u}`).toBeGreaterThan(0.98);
         }
       });
+    }
+  });
+});
+
+describe("Ortsbild", () => {
+  it("liegt im Feld direkt am Bahnsteig, ohne sich mit einem anderen Ort zu überdecken", () => {
+    for (const ort of ORTE) {
+      const [x, y] = PLATZ[ort.id];
+      const mitte = punktAuf(`${ort.kante}${ort.gleise[0]}`, SW + (HALT + 30) / 2);
+      expect(abstand({ x, y }, mitte), ort.id).toBeLessThan(65);
+      for (const andere of ORTE.filter((o) => o !== ort)) {
+        const [ax, ay] = PLATZ[andere.id];
+        expect(Math.max(Math.abs(x - ax) / 1.4, Math.abs(y - ay)), `${ort.id}/${andere.id}`).toBeGreaterThan(40);
+      }
     }
   });
 });

@@ -85,10 +85,10 @@ function gleise(c, z) {
   for (const ort of ORTE) if (offen(z, ort.id)) bahnsteig(c, ort);
 }
 
-/** Bahnsteig am Halt, gegenüber dem (ersten) Stumpfgleis. @param {Stift} c @param {import("./welt.js").Ort} ort */
+/** Bahnsteig am Halt, zur Feldmitte hin beim Ort. @param {Stift} c @param {import("./welt.js").Ort} ort */
 function bahnsteig(c, ort) {
   const richtung = ort.gleise[0];
-  const seite = ort.kante.length > 1 && richtung === "-" ? -10 : 10;
+  const seite = ort.kante.length > 1 && richtung === "-" ? 10 : -10;
   c.strokeStyle = LAND.bahnsteig;
   c.lineWidth = 6;
   c.beginPath();

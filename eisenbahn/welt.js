@@ -92,12 +92,12 @@ export const offen = (z, ort) => ort !== "zeche" || z.zeche;
 
 /** Stelle jedes Orts im Feld: Bild, Schild und Maß für die Entfernung. */
 export const PLATZ = /** @type {Record<string, [number, number]>} */ ({
-  stadt: [92, 188],
-  forst: [98, 438],
-  rangier: [88, 82],
-  dorf: [248, 86],
-  zeche: [108, 326],
-  saege: [248, 396],
+  stadt: [80, 78],
+  forst: [80, 428],
+  rangier: [108, 196],
+  dorf: [258, 86],
+  zeche: [122, 480],
+  saege: [256, 452],
 });
 
 /** Abstand zweier Orte in Stufen von 1 (nah) bis 4. @param {string} a @param {string} b */
