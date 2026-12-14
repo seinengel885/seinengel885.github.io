@@ -119,7 +119,7 @@ describe("Stellpult", () => {
   it("hat unten rechts im Feld Platz: weder Gleis noch Stumpfgleis liegt darunter", () => {
     const stuempfe = PLAETZE.flatMap((s) => tief(s.ort.id).map((u) => fahrzeug(s.ort.id, u, s.richtung, s.nr)));
     for (const p of [...NETZ, ...stuempfe]) {
-      // Ein halbes Gleisbett (5,5) darf das Pult nicht berühren.
+      // Höchstens der Rand des Gleisbetts (halbe Breite 5,5) reicht an die runde Ecke des Pults.
       const luft = Math.hypot(Math.max(0, PULT.x - p.x), Math.max(0, PULT.y - p.y));
       expect(luft, `${p.x.toFixed()}/${p.y.toFixed()}`).toBeGreaterThan(5);
     }

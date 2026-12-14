@@ -37,7 +37,7 @@ test("kuppelt ab und wieder an", async ({ page }) => {
   await expect(wagen(page, "gleis0")).toHaveText(["Korn", "Gäste", "Holz"]);
   const holz = await wagen(page, "gleis0").last().boundingBox();
   const reihe = await page.locator('[data-reihe="gleis0"]').boundingBox();
-  expect((reihe?.x ?? 0) + (reihe?.width ?? 0) - (holz?.x ?? 0)).toBeLessThan(170);
+  expect((reihe?.x ?? 0) + (reihe?.width ?? 0) - (holz?.x ?? 0)).toBeLessThan(135);
   await kupplungen(page, "gleis0").first().click();
   await expect(wagen(page, "zug")).toHaveText(["Gäste", "Korn"]);
 });

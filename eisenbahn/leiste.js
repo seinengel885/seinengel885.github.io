@@ -21,6 +21,10 @@ const ortKurz = (id) => ORTE.find((o) => o.id === id)?.kurz ?? id;
 let wahl = 0;
 /** Halt, für den `wahl` zuletzt von selbst gesetzt wurde. */
 let gewaehltFuer = "";
+/** Spiel, zu dem die Wahl gehört („Neu beginnen“ tauscht es aus). @type {Spiel|null} */
+let gewaehltIn = null;
+/** Nach einem Gleisbau liegt „+ Stellplatz“ unter dem Finger: Ein Doppeltipp soll nichts kaufen. */
+let gebautUm = Number.NEGATIVE_INFINITY;
 
 const PFEILNAME = { "↑": "oben", "↓": "unten", "←": "links", "→": "rechts" };
 
@@ -158,6 +162,7 @@ function bauReihe(z, ort, fertig) {
       if (!kaufeGleis(z, ort, richtung))
         return toast(z.zug.manoever ? "Erst zu Ende rangieren." : "Dafür reicht das Geld nicht.");
       wahl = gleiseAm(z, ort).length - 1;
+      gebautUm = performance.now();
       fertig();
     });
     return knopf;
@@ -189,6 +194,7 @@ function gleisReihe(z, ort, g, fertig) {
       h("small", {}, `${angebot.preis} €`),
     );
     mehr.addEventListener("click", () => {
+      if (performance.now() - gebautUm < 600) return;
       if (!kaufePlatz(z, ort, g))
         return toast(z.zug.manoever ? "Erst zu Ende rangieren." : "Dafür reicht das Geld nicht.");
       fertig();
@@ -252,8 +258,9 @@ function stand(z) {
 export function zeigeLeiste(ziel, z) {
   // Bei der Ankunft ist das Gleis gewählt, das zur Fahrtrichtung passt; danach gilt der Tipp.
   const halt = z.zug.ort ? `${z.zug.ort} ${z.zug.spur.at(-1)}` : "";
-  if (halt !== gewaehltFuer) {
+  if (halt !== gewaehltFuer || z !== gewaehltIn) {
     gewaehltFuer = halt;
+    gewaehltIn = z;
     const passend = z.zug.ort ? gleiseAm(z, z.zug.ort).findIndex((_, g) => richtungPasst(z, g)) : -1;
     wahl = Math.max(0, passend);
   }
