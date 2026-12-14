@@ -11,36 +11,41 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 const state = (title, text) => `<div class="state"><strong>${esc(title)}</strong>${text}</div>`;
 
 /* ---------- Daten ----------
-   Rezepte sind Inhalte und liegen in Supabase (Sammlung rezepte, ein Dokument je Rezept, id = Rezept-id), nicht im Repo.
-   Live-Abo: Der erste Stand kommt sofort aus dem Browser (data-merken), danach der frische aus der Datenbank. */
-let indexP = null, freshP = null; const cache = new Map();
+   Rezepte sind Inhalte und liegen in Supabase (Tabellen ek_rezepte, ek_zutaten), nicht im Repo; dazu Fotos, Herzen,
+   Merkmale und Regeln. Alles kommt über daten/rezepte.js (lokal zuerst, dann Server); start() ruft einkauf-start.js auf.
+   Ein Rezept hat eine uuid (id) und einen lesbaren Namen (slug) für Links wie #rezept-<slug>. */
+let rz = null, bereit; const rzBereit = new Promise(r => bereit = r);
+const cache = new Map();
 const sorted = () => [...cache.values()].sort((a,b) => a.name.localeCompare(b.name, "de"));
-function loadIndex(){
-  if(!indexP){
-    let fresh; freshP = new Promise(r => fresh = r);
-    indexP = use("db").then(db => new Promise((res, rej) => {
-      if(!db) return rej("keine Datenbank");
-      let first = true;
-      const un = db.collection("rezepte").onSnapshot(s => {
-        cache.clear(); s.docs.forEach(d => cache.set(d.id, {...d.data(), id: d.id}));
-        if(!s.fromCache) fresh();
-        if(first){ first = false; res(sorted()); return; }
-        all = sorted();
-        if(!$("v-list").hidden && $("cards")) drawCards();
-      }, e => { if(first){ un(); indexP = null; fresh(); rej(e); } else fresh(); });
-    }));
-  }
-  return indexP;
-}
+const loadIndex = () => rzBereit.then(sorted);
 async function loadRecipe(id){
-  await loadIndex();
-  if(!cache.has(id)) await freshP;   /* gemerkter Stand ist älter als das Rezept */
-  if(!cache.has(id)) throw 404;
-  return cache.get(id);
+  await rzBereit;
+  const r = cache.get(id) || [...cache.values()].find(x => x.slug === id);
+  if(!r) throw 404;
+  return r;
 }
+/* Neuer Stand aus der Datenbank: alle Ansichten, die davon abhängen, neu zeichnen */
+async function neuerStand(st){
+  cache.clear(); st.rezepte.forEach(x => cache.set(x.id, x));
+  own.clear(); st.bilder.forEach((b, id) => own.set(id, b));
+  favs.clear(); st.lieblinge.forEach((hs, id) => favs.set(id, new Set([...hs].map(String))));
+  herzZuteilung = Object.fromEntries([...st.herzen].map(([h, person]) => [person, h]));
+  MERKMALE = st.merkmale.map(m => ({feld: m.feld, sym: m.symbol, name: m.name}));
+  regelnHTML = st.regeln || null;
+  bereit();
+  all = sorted();
+  if(!$("v-rules").hidden) showRules();
+  if($("filters")) $("filters").innerHTML = filterKnoepfe();
+  if(!$("v-list").hidden && $("cards")) drawCards();
+  showHerzen();
+  await window.backend?.prefetchBlobs([...own.values()].map(b => b.asset)).catch(() => {});
+  showBilder();
+}
+/* weiter: bekommt jeden Stand zuerst (index.html übernimmt daraus die Logos) */
+function start(r, weiter){ rz = r; r.abo(st => { weiter?.(st); neuerStand(st).catch(e => console.error(e)) }) }
 
 /* ---------- Fotos ----------
-   Alle Rezeptfotos liegen im Bildspeicher des Artefakts; die Datenbank ordnet zu: bilder/<rezept-id> {asset, quelle?}.
+   Alle Rezeptfotos liegen im privaten Bildspeicher; die Tabelle ek_bilder ordnet zu: rezept_id → asset, quelle, Fokus.
    Hochladen in der App: Foto wählen oder aufnehmen → im Browser auf 720 px Breite verkleinert → ersetzt das bisherige Foto.
    720 px = doppelte Anzeigebreite auf dem iPhone. Safari komprimiert schwächer als andere Encoder: liegt das Foto
    bei 80 % Qualität über 150 KB, wird es einmal mit 70 % gespeichert (28.10.). */
@@ -49,7 +54,7 @@ const own = new Map();   /* rezept-id → {asset, quelle, fokus?} */
 const blobSrc = a => window.backend?.blobUrl(a) || "";   /* Fotos liegen im privaten Supabase-Speicher */
 const bildOf = r => own.has(r.id) ? blobSrc(own.get(r.id).asset) : "";
 const use = n => window.backend?.use ? window.backend.use(n) : Promise.resolve(null);
-let assets = null, bilderDB = null, busy = false;
+let assets = null, busy = false;
 const CAM = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
 const PEN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
 const OK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
@@ -57,7 +62,7 @@ const uploadHTML = () => assets ? `<label class="upl${busy ? " busy" : ""}" aria
 /* Bildausschnitt: Fokuspunkt in Prozent (Mitte = 50/50) – gilt für Rezeptbild und Vorschau in der Liste (28.10.) */
 const fokusCSS = id => { const f = own.get(id)?.fokus; return f ? `object-position:${f.x}% ${f.y}%` : ""; };
 /* Ein Bearbeiten-Knopf; im Bearbeiten-Modus stehen dort Kamera und Fertig, und das Foto lässt sich verschieben */
-const adjHTML = () => bilderDB && recipe ? `<button type="button" class="edb" aria-label="Foto bearbeiten">${PEN}</button><button type="button" class="adjb" aria-label="Fertig">${OK}</button>` : "";
+const adjHTML = () => rz && recipe ? `<button type="button" class="edb" aria-label="Foto bearbeiten">${PEN}</button><button type="button" class="adjb" aria-label="Fertig">${OK}</button>` : "";
 
 /* Bild an allen sichtbaren Stellen dieses Rezepts tauschen, ohne die Ansicht neu zu zeichnen.
    Ein neues Bild wird erst eingesetzt, wenn es ganz geladen und dekodiert ist: Es erscheint in einem Schritt,
@@ -129,7 +134,7 @@ async function endDrag(){
   if(x === Math.round(d.x0) && y === Math.round(d.y0)) return;
   const b = own.get(d.id); if(!b) return;
   b.fokus = {x, y}; showBild(d.id);
-  try{ await bilderDB.doc(d.id).set({asset: b.asset, quelle: b.quelle, fokus: b.fokus, geaendert: new Date().toISOString()}); }
+  try{ await rz.bild.setzen(d.id, b); }
   catch(e){ window.toast?.("Ausschnitt konnte nicht gespeichert werden."); }
 }
 document.addEventListener("pointerup", endDrag);
@@ -160,13 +165,13 @@ async function shrink(file){
 }
 
 async function upload(file){
-  const id = recipe?.id; if(!id || !assets || !bilderDB || busy) return;
+  const id = recipe?.id; if(!id || !assets || !rz || busy) return;
   setBusy(true);
   try{
     const blob = await shrink(file).catch(() => { throw {msg: "Dieses Foto lässt sich nicht öffnen."}; });
     const up = await assets.upload(blob);
     const old = own.get(id)?.asset;
-    await bilderDB.doc(id).set({asset: up.id, quelle: "eigenes Foto", geaendert: new Date().toISOString()});
+    await rz.bild.setzen(id, {asset: up.id, quelle: "eigenes Foto"});
     own.set(id, {asset: up.id, quelle: "eigenes Foto"}); showBild(id); ctlRefresh();   /* neues Foto startet wieder mittig */
     if(old && old !== up.id) assets.delete(old).catch(() => {});   /* ersetztes Foto aus dem Speicher löschen */
     window.toast?.(`Foto gespeichert (${Math.round(up.sizeBytes / 1024)} KB)`);
@@ -180,17 +185,7 @@ document.addEventListener("change", e => {
   if(f) upload(f);
 });
 
-/* Zuordnungen live (erster Stand aus dem Browser); das Hochladen-Symbol erscheint nur, wenn der Bildspeicher erreichbar ist */
-use("db").then(db => {
-  if(!db) return;
-  bilderDB = db.collection("bilder");
-  bilderDB.onSnapshot(async s => {
-    own.clear();
-    s.docs.forEach(d => { const v = d.data(); if(v?.asset) own.set(d.id, {asset: v.asset, quelle: v.quelle || "", fokus: v.fokus}); });
-    await window.backend?.prefetchBlobs([...own.values()].map(b => b.asset)).catch(() => {});
-    showBilder();
-  }, () => {});
-});
+/* Das Hochladen-Symbol erscheint nur, wenn der Bildspeicher erreichbar ist */
 use("assets").then(a => {
   assets = a;
   if(recipe && !$("v-detail").hidden) ctlRefresh();
@@ -200,10 +195,10 @@ use("assets").then(a => {
    Statt freier Tags trägt jedes Rezept feste Felder: art (vegetarisch / fleisch = Fleisch oder Fisch / flexibel = mit oder
    ohne, durch eine Variante im Rezept) und gang (fruehstueck / snack / suess; fehlt = Hauptgericht).
    Weitere Merkmale (Ja/Nein-Felder am Rezept mit Symbol und Filter) stehen nur in der Datenbank:
-   einstellungen/merkmale = {liste: [{feld, sym, name}]}. Auf der Karte stehen Symbole, im Rezept und im Filter Symbol und Wort.
-   Herzen: zwei Farben, jede Person nimmt sich eine. Welche Farbe zu wem gehört, steht in einstellungen/herzen
-   ({<Konto-id>: 0|1}); wer noch keine hat, bekommt beim ersten Tippen die freie. Die Herzen eines Rezepts liegen in der
-   Sammlung lieblinge (id = Rezept-id, {"0": true, "1": true}), nicht im Rezept. Namen kennt die App dafür nicht. */
+   Tabelle ek_merkmale (feld, symbol, name); am Rezept steht die Liste merkmale, hier als Ja-Felder r[feld]. Auf der Karte stehen Symbole, im Rezept und im Filter Symbol und Wort.
+   Herzen: zwei Farben, jede Person nimmt sich eine. Welche Farbe zu wem gehört, steht in ek_herzen
+   (herz → Konto-id); wer noch keine hat, bekommt beim ersten Tippen die freie. Die Herzen eines Rezepts liegen in
+   ek_lieblinge (rezept_id, herz), nicht im Rezept. Namen kennt die App dafür nicht. */
 const ART = {vegetarisch: {sym: "🌱", name: "Vegetarisch"}, fleisch: {sym: "🍖", name: "Fleisch & Fisch"},
              flexibel: {sym: "🌱🍖", name: "Mit oder ohne Fleisch"}};
 const GANG = {haupt: {sym: "🍽️", name: "Hauptgericht"}, fruehstueck: {sym: "🥣", name: "Frühstück"},
@@ -226,26 +221,7 @@ function merkmale(r, lang){
   MERKMALE.filter(m => r[m.feld]).forEach(m => out.push(lang ? `<span class="tag">${esc(m.sym)} ${esc(m.name)}</span>` : `<span class="sym" title="${esc(m.name)}">${esc(m.sym)}</span>`));
   return out.join("");
 }
-let favDB = null, setDB = null;
 use("user").then(u => { meinKonto = u?.id || null; showHerzen(); });
-use("db").then(db => {
-  if(!db) return;
-  favDB = db.collection("lieblinge"); setDB = db.collection("einstellungen");
-  setDB.onSnapshot(s => {
-    const doc = id => s.docs.find(d => d.id === id)?.data() || {};
-    herzZuteilung = doc("herzen");
-    const l = doc("merkmale").liste;
-    MERKMALE = Array.isArray(l) ? l.filter(m => m && typeof m.feld === "string" && m.name) : [];
-    regelnHTML = typeof doc("regeln").html === "string" ? doc("regeln").html : null;
-    if(!$("v-rules").hidden) showRules();
-    showHerzen(); if($("filters")) $("filters").innerHTML = filterKnoepfe();
-    if(!$("v-list").hidden && $("cards")) drawCards();
-  }, () => {});
-  favDB.onSnapshot(s => {
-    favs.clear(); s.docs.forEach(d => { const v = d.data() || {}; favs.set(d.id, new Set(HERZEN.filter(h => v[h]))); });
-    showHerzen();
-  }, () => {});
-});
 /* Herzen an allen sichtbaren Stellen neu setzen; filtert die Liste nach Herzen, wird sie neu gezeichnet */
 function showHerzen(){
   document.querySelectorAll("[data-herz]").forEach(el => {
@@ -258,7 +234,7 @@ function showHerzen(){
 async function toggleHerz(id, h){
   const s = new Set(favs.get(id)); s.has(h) ? s.delete(h) : s.add(h);
   favs.set(id, s); showHerzen();
-  try{ s.size ? await favDB.doc(id).set(Object.fromEntries([...s].map(x => [x, true]))) : await favDB.doc(id).delete(); }
+  try{ await rz.herz.setzen(id, Number(h), s.has(h)); }
   catch(e){ window.toast?.("Herz konnte nicht gespeichert werden."); }
 }
 /* Eigenes Herz; beim ersten Mal die Farbe nehmen, die noch niemand hat */
@@ -267,14 +243,14 @@ function eigenesHerz(){
   const vergeben = Object.values(herzZuteilung).map(String);
   const h = HERZEN.find(x => !vergeben.includes(x)) ?? HERZEN[0];
   herzZuteilung = {...herzZuteilung, [meinKonto]: Number(h)};
-  setDB?.doc("herzen").set(herzZuteilung).catch(() => {});
+  rz?.herzZuteilen(Number(h), meinKonto).catch(() => {});
   return h;
 }
 /* Tippen setzt oder entfernt das eigene Herz, langer Druck (oder Rechtsklick) das andere */
 let herzPress = null;
 const anderesHerz = () => HERZEN.find(h => h !== eigenesHerz());
 document.addEventListener("pointerdown", e => {
-  const b = e.target.closest("button[data-herz]"); if(!b || e.button > 0 || !favDB) return;
+  const b = e.target.closest("button[data-herz]"); if(!b || e.button > 0 || !rz) return;
   herzPress = {b, x: e.clientX, y: e.clientY, lang: false,
     t: setTimeout(() => { herzPress.lang = true; navigator.vibrate?.(12); toggleHerz(b.dataset.herz, anderesHerz()); }, 450)};
 });
@@ -282,7 +258,7 @@ const herzEnde = () => { if(herzPress) clearTimeout(herzPress.t); };
 document.addEventListener("pointermove", e => { if(herzPress && Math.hypot(e.clientX - herzPress.x, e.clientY - herzPress.y) > 8){ herzEnde(); herzPress = null; } }, {passive: true});
 document.addEventListener("pointercancel", () => { herzEnde(); herzPress = null; });
 document.addEventListener("click", e => {
-  const b = e.target.closest("button[data-herz]"); if(!b || !favDB) return;
+  const b = e.target.closest("button[data-herz]"); if(!b || !rz) return;
   const lang = herzPress?.b === b && herzPress.lang; herzEnde(); herzPress = null;
   if(!lang) toggleHerz(b.dataset.herz, eigenesHerz());
 });
@@ -290,7 +266,7 @@ document.addEventListener("contextmenu", e => {
   const b = e.target.closest("button[data-herz]"); if(!b) return;
   e.preventDefault();
   const lang = herzPress?.lang; herzEnde(); herzPress = null;
-  if(!lang && favDB) toggleHerz(b.dataset.herz, anderesHerz());   /* Rechtsklick; Android meldet den langen Druck auch so */
+  if(!lang && rz) toggleHerz(b.dataset.herz, anderesHerz());   /* Rechtsklick; Android meldet den langen Druck auch so */
 });
 
 /* ---------- Rezeptliste ---------- */
@@ -680,7 +656,7 @@ cook.addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => { if(!cook.hidden && e.key === "Escape" && !e.defaultPrevented && !e.isComposing) closeCook(); });
 
-/* ---------- Regeln: stehen nur in der Datenbank (einstellungen/regeln = {html}), kommen mit den Einstellungen ---------- */
+/* ---------- Regeln: stehen nur in der Datenbank (ek_einstellungen, Schlüssel regeln, HTML) ---------- */
 let regelnHTML = null;
 function showRules(){
   $("rules-body").innerHTML = regelnHTML ?? state("Regeln werden geladen …", "");
@@ -699,5 +675,5 @@ const whenIdle = cb => ("requestIdleCallback" in window) ? requestIdleCallback(c
 if(document.readyState === "complete") whenIdle(preload);
 else addEventListener("load", () => whenIdle(preload), {once:true});
 
-window.Rezepte = { showList, showRecipe, showRules, closeCook, isCooking: () => !cook.hidden, shopChanged: shopBtn, orderToShop, current: () => recipe && !$("v-detail").hidden ? {id: recipe.id, name: recipe.name} : null };
+window.Rezepte = { start, slugOf: id => cache.get(id)?.slug || id, showList, showRecipe, showRules, closeCook, isCooking: () => !cook.hidden, shopChanged: shopBtn, orderToShop, current: () => recipe && !$("v-detail").hidden ? {id: recipe.id, name: recipe.name} : null };
 })();

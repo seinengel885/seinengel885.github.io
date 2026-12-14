@@ -1,9 +1,10 @@
 /* Startet Einkaufsliste, Wochenplan und Erfahrungen auf den Zeilen-Tabellen und übergibt sie der Seite
-   (window.ekStart im Seitenskript). Rezepte laufen bis zu ihrer Umstellung noch über shared/backend.js. */
+   (window.ekStart im Seitenskript), dazu Rezepte (window.Rezepte.start). Anmeldung und Fotospeicher laufen noch über shared/backend.js. */
 import { client } from "../shared/js/supabase.js";
 import { alsFelder, alsItem, auftragAusfuehren, ladeEinkauf, ordneLogos } from "./daten/einkauf.js";
 import { erfahrungAusZeile, ladePlan, tagAusZeile } from "./daten/plan.js";
 import { oeffneEinkaufsplaner } from "./daten/quelle.js";
+import { ladeRezepte } from "./daten/rezepte.js";
 
 const w = /** @type {any} */ (window);
 
@@ -17,6 +18,7 @@ async function starten() {
   w.ekStart?.({
     einkauf: ladeEinkauf(quelle),
     plan: ladePlan(quelle),
+    rezepte: ladeRezepte(quelle),
     alsItem,
     alsFelder,
     ordneLogos,

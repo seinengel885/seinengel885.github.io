@@ -316,7 +316,7 @@ body.dragmode #v-week{padding-bottom:110px}
 
 <script src="../shared/vendor/supabase-js-2.117.3.js"></script>
 <script src="../shared/config.js"></script>
-<script src="../shared/backend.js" data-app="einkaufsplan" data-merken="einstellungen rezepte bilder lieblinge"></script>
+<script src="../shared/backend.js" data-app="einkaufsplan" data-merken=""></script>
 <script src="../shared/version.js"></script>
 <script src="../shared/footer.js"></script>
 <script src="rezepte.js"></script>
@@ -353,7 +353,7 @@ const VIEWS = {week:"#v-week", shop:"#v-shop", list:"#v-list", detail:"#v-detail
 const TABS = {week:"#t-week", shop:"#t-shop", list:"#t-rec"};
 const HASH = {week:"woche", shop:"einkauf", list:"rezepte", rules:"regeln", exp:"erfahrungen", zuo:"zuordnung"};
 let view = null, viewArg = null; const scrollPos = {};
-const hashFor = (v,a) => "#" + (v==="detail" ? "rezept-"+a : HASH[v]);
+const hashFor = (v,a) => "#" + (v==="detail" ? "rezept-"+(window.Rezepte?.slugOf(a)||a) : HASH[v]);
 function parseHash(h){
   h = (h||"").replace(/^#/,"");
   if(h.startsWith("rezept-")) return ["detail", h.slice(7)];
@@ -587,7 +587,7 @@ const SLIDE={duration:150,easing:"ease"};
 const reducedMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 $("#days").addEventListener("pointerdown",e=>{
-  if(!canWrite||!db||e.button>0||dDrag) return;
+  if(!canWrite||!ek||e.button>0||dDrag) return;
   const m=e.target.closest(".meal"); if(!m||m.classList.contains("empty-m")) return;   /* offene Tage sind nur Ziel */
   const x=e.clientX,y=e.clientY, mouse=e.pointerType==="mouse";
   if(mouse) e.preventDefault();
@@ -1132,7 +1132,7 @@ $("#shop").addEventListener("submit",async e=>{
   e.preventDefault();
   if(e.target.classList.contains("mkadd")){ const inp=e.target.querySelector("input"), v=inp.value; inp.value="";
     if(!addMerk(e.target.closest(".mkbox").dataset.sec,v,true)) inp.blur(); return }
-  if(!db) return;
+  if(!ek) return;
   if(e.target.classList.contains("new")) return commitNew(e.target,false);
   if(e.target.classList.contains("edit")) return commitEdit(e.target);
   /* Ergänzen unten: Kategorie wird geraten; synchron zeichnen und das neue Feld fokussieren (Tastatur bleibt offen) */
@@ -1554,8 +1554,7 @@ async function save(path,data,msg,create){
   if(path.startsWith("days/")){ const id=path.slice(5), cur=days.find(x=>x.id===id), {id:_,virtual:__,...alt}=cur||{};
     try{ if(!ek) throw new Error("Wochenplan noch nicht geladen"); await ek.plan.tag.setzen(id,create?data:{...alt,...data}); if(msg) toast(msg) }catch(err){fail(err)} return }
   if(path.startsWith("shopping/")){ try{await shopUpd(path.slice(9),data); if(msg) toast(msg)}catch(err){fail(err)} return }
-  if(!db) return toast("Speichern geht hier gerade nicht.");
-  try{await (create?db.doc(path).set(data):db.doc(path).update(data)); refreshers.forEach(f=>f()); if(msg) toast(msg)}catch(err){fail(err)}
+  fail(new Error("Unbekanntes Ziel: "+path));
 }
 function fail(err){
   if(err?.code==="invalid_argument"){canWrite=false;renderDays();renderShop();toast("Du kannst diesen Plan nur ansehen.")}
@@ -1593,7 +1592,7 @@ function undoBar(msg,fn,go){
   const t=$("#toast"); t.innerHTML=`${esc(msg)} ${go?`<button class="undo go" type="button">${esc(go.label)}</button>`:""}<button class="undo" type="button">Rückgängig</button>`; t.hidden=false;
   if(go) t.querySelector(".go").onclick=()=>{ clearTimeout(toast.h); t.hidden=true; go.run() };
   clearTimeout(toast.h); toast.h=setTimeout(()=>{t.hidden=true},5000);
-  t.querySelector(".undo:not(.go)").onclick=async()=>{ clearTimeout(toast.h); t.hidden=true; try{await fn(); refreshers.forEach(f=>f()); toast("Rückgängig gemacht")}catch(err){fail(err)} };
+  t.querySelector(".undo:not(.go)").onclick=async()=>{ clearTimeout(toast.h); t.hidden=true; try{await fn(); toast("Rückgängig gemacht")}catch(err){fail(err)} };
 }
 /* In den Einkauf springen und die eben übernommenen Zeilen kurz aufleuchten lassen; erste davon ins Bild holen */
 function showFresh(ids){
@@ -1702,7 +1701,7 @@ function addKw(k,raw,leaving){
 }
 /* Neue Logos einer Zuordnung: offene Einträge ihrer Kategorie, die sie einsortiert, bekommen sie gleich mit */
 function applyZuoLb(S,w,lb){
-  if(!db||!canWrite||!lb.length) return;
+  if(!ek||!canWrite||!lb.length) return;
   items.filter(i=>!i.checked&&secOf(i)===S&&kwKey(bestKw(i.name,i.qty,S)?.w??"")===kwKey(w)&&lb.some(x=>!(i.labels||[]).includes(x))).forEach(i=>{
     i.labels=sortLb([...(i.labels||[]),...lb]); save("shopping/"+i.id,{labels:i.labels});
   });
@@ -1741,9 +1740,9 @@ $("#zuo-body").addEventListener("focusout",e=>{
 /* Rezept auf den Plan: neues Gericht „ohne Tag“ am Ende, mit Sprung zum Plan und Rückgängig */
 $("#d-plan").addEventListener("click",async()=>{
   const r=window.Rezepte?.current?.(); if(!r) return;
-  if(!db) return toast("Speichern geht hier gerade nicht.");
+  if(!ek) return toast("Speichern geht hier gerade nicht.");
   if(!canWrite) return toast("Du kannst diesen Plan nur ansehen.");
-  const id=`joker-${Date.now()}`, order=Math.max(0,...jokerList().map(j=>j.order??0))+1000;
+  const id=crypto.randomUUID(), order=Math.max(0,...jokerList().map(j=>j.order??0))+1000;
   const body={date:"2099-12-31",joker:true,...EMPTY_MEAL,dish:r.name,recipe:r.id,order};
   const ch=[{id,prev:null,next:body}]; await applyDays(ch,"next"); if(!ch.ok) return;
   undoBar(`${r.name} auf dem Plan (ohne Tag)`,()=>applyDays(ch,"prev"),{label:"Zum Plan",run:()=>{
@@ -1808,6 +1807,9 @@ window.ekStart=e=>{
   e.einkauf.abo(st=>{ items=st.eintraege.map(e.alsItem); setCfg(st.cfg); if(view==="zuo") renderZuo();
     renderShop(); window.Rezepte?.shopChanged?.(); orders.shop=true; runOrders() });
   e.auftraege(list=>{ orders.list=[...list]; runOrders() });
+  window.Rezepte?.start(e.rezepte,st=>{
+    const liste=st.logos.map(l=>({k:l.kuerzel,n:l.name,c:l.farbe,logo:l.svg,w:l.woerter}));
+    if(setLogos({liste,defs:st.logoDefs})){LBK=Object.fromEntries(LABELS.map(L=>[L.k,L]));renderShop()} });
   e.plan.abo(st=>{ applySnap(st.tage.map(e.tagAusZeile)); exps=st.erfahrungen.map(e.erfahrungAusZeile); if(view==="exp") renderExp() });
 };
 
@@ -1823,29 +1825,10 @@ window.ekStart=e=>{
   const status=t=>{const el=$("#days"); if(!days.length) el.innerHTML=`<div class="state"><strong>Plan wird geladen …</strong>${esc(t)}</div>`};
   const use=n=>window.backend?.use?window.backend.use(n):Promise.resolve(null);
   status(window.backend?.use?"Anmeldung …":"Die Verbindung zu Supabase fehlt (backend.js nicht geladen).");
-  /* Die Datenbank ist sofort da: Wochenplan, Einkaufsliste, Einstellungen, Erfahrungen und Rezepte erscheinen aus dem
-     letzten Stand im Browser (data-merken), der frische Stand kommt nach der Anmeldung */
+  /* Daten kommen über einkauf-start.js (window.ekStart); hier nur Anmeldung und Schreibrecht über backend.js */
   db=await use("db");
-  if(!db){$("#days").innerHTML=`<div class="state"><strong>Plan nicht erreichbar</strong>Bitte neu anmelden und die Seite neu laden.</div>`;$("#shop").innerHTML="";return}
+  if(!db){$("#days").innerHTML=`<div class="state"><strong>Plan nicht erreichbar</strong>Bitte neu anmelden und die Seite neu laden.</div>`;return}
   window.backend?.ready.then(()=>status("Lade die Tage …"));
-  /* Live-Abo; lehnt die Plattform es ab (passiert nach dem Zurückkommen von einer Unterseite:
-     „Invalid subscription id“), direkt laden und regelmäßig nachladen */
-  const live=(q,apply,onErr)=>{
-    let timer=null;
-    const pull=()=>q.get().then(apply).catch(onErr);
-    const un=q.onSnapshot(apply,err=>{
-      if(err?.code==="invalid_argument"&&/subscription/i.test(err?.message||"")){
-        pull(); refreshers.push(pull); toast("Live-Verbindung abgelehnt, lade regelmäßig nach");
-        if(!timer) timer=setInterval(()=>{if(document.visibilityState==="visible") pull()},15000);
-      } else onErr(err);
-    });
-    unsubs.push(un);
-  };
-  live(db.collection("einstellungen"),
-    s=>{const doc=id=>s.docs.find(x=>x.id===id)?.data()||null;
-      if(setLogos(doc("logos"))){LBK=Object.fromEntries(LABELS.map(L=>[L.k,L]));renderShop()} },
-    ()=>{});
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible") refreshers.forEach(f=>f())});
   /* Schreibrecht nebenher prüfen, blockiert das Laden nicht mehr */
   const u=await use("user");
   if(u){try{const w=await u.can("data.write"); if(w===false){canWrite=false;renderDays();renderShop()}}catch(e){}}
