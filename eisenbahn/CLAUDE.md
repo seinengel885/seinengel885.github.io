@@ -5,7 +5,9 @@ Handyspiel im Hochformat, ohne Anmeldung und Datenbank; der Spielstand liegt im 
 ## Festlegungen
 
 - Realismus: Züge wenden nie auf der Stelle (die Richtung wechselt nur über das Kreuz), Wagen erscheinen oder verschwinden nicht, An- und Abkuppeln nur am Zugende und nur auf Stumpfgleisen. Warum: macht die Reihenfolge der Wagen zum Kern des Spiels.
-- Netz ist ein Rechteck mit Kreuz (`netz.js`), eine Lok. An den Seitenmitten Gleisdreiecke, in der Mitte geht es in alle Richtungen.
+- Netz ist eine Runde mit Kreuz (`netz.js`), eine Lok. An den vier Anschlüssen Gleisdreiecke, in der Mitte geht es in alle Richtungen.
+- Gleise dürfen frei verlaufen, auch schräg und geschwungen; Stumpfgleise dürfen abbiegen und andere Gleise kreuzen. Warum: nur so nutzt das Netz den Handyschirm.
+- Das Stellpult (Hebel oben Voll, unten Stopp, daneben die Pfeile) liegt unten rechts im Spielfeld in einer gleisfreien Ecke (`PULT`).
 - Auf der Strecke fährt der Zug nur vorwärts, geschoben wird nur beim Rangieren.
 - Wagen behalten ihren Ladestand; nachgeladen wird nur am Herkunftsort, entladen anteilig bezahlt. Unter 10 % geht die Fracht bei der Abfahrt zurück.
 - Am nächsten Halt zeigt das Signal Halt, alle anderen Fahrt.

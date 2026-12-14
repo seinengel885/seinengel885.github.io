@@ -1,10 +1,13 @@
-/* Gleisnetz: Rechteck mit Kreuz. Kanten verbinden fünf Knoten; befahren wird immer in eine Richtung (`NW+`, `NW-`).
-   Ein Stück ist der Kern einer Kante oder ein Verbinder an einem Knoten (`NW+>N+`). Alle Stücke sind Streckenzüge. */
+/* Gleisnetz: eine Runde mit Kreuz, frei geführt. Kanten verbinden fünf Knoten; befahren wird immer in eine Richtung
+   (`NW+`, `NW-`). Ein Stück ist der Kern einer Kante oder ein Verbinder an einem Knoten (`NW+>N+`), alle Streckenzüge. */
 
-export const BREITE = 340;
+export const BREITE = 400;
 export const HOEHE = 540;
+/** Ecke unten rechts, die frei von Gleisen bleibt: Dort liegt das Stellpult. */
+export const PULT = { x: 222, y: 402 };
 /** Abstand vom Knoten, ab dem der Verbinder beginnt. */
 export const KNOTEN_RADIUS = 22;
+/** So weit vor einer Ecke beginnt ihre Rundung. */
 const ECKE = 50;
 
 /** @typedef {[number, number]} XY */
@@ -13,11 +16,11 @@ const ECKE = 50;
 /** @typedef {"gerade"|"links"|"rechts"} Weg */
 
 const KNOTEN = /** @type {Record<string, XY>} */ ({
-  N: [170, 20],
-  O: [310, 270],
-  S: [170, 520],
+  N: [220, 20],
+  O: [370, 270],
+  S: [130, 510],
   W: [30, 270],
-  M: [170, 270],
+  M: [250, 270],
 });
 
 /** @param {XY[]} p @returns {Linie} */
@@ -42,24 +45,66 @@ export function auf({ p, l }, s) {
   return { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, dx: (bx - ax) / stueck, dy: (by - ay) / stueck };
 }
 
-/** @param {number} cx @param {number} cy @param {number} start Startwinkel in Vierteln @returns {XY[]} */
-const bogen = (cx, cy, start) =>
-  Array.from({ length: 121 }, (_, i) => {
-    const w = (start + i / 120) * (Math.PI / 2);
-    return /** @type {XY} */ ([cx + ECKE * Math.cos(w), cy + ECKE * Math.sin(w)]);
-  });
+/** Zug von Punkt zu Punkt mit gerundeten Ecken. @param {XY[]} ecken @returns {XY[]} */
+function rund(ecken) {
+  /** @type {XY[]} */
+  const punkte = [ecken[0]];
+  for (let i = 1; i < ecken.length - 1; i++) {
+    const e = ecken[i];
+    /** Beginn der Rundung auf der Geraden zum Nachbarn; zwei Ecken teilen sich ihre Gerade. @param {number} j */
+    const zu = (j) => {
+      const [x, y] = ecken[j];
+      const lang = Math.hypot(x - e[0], y - e[1]);
+      // Am Knoten bleibt die Kante so weit gerade, wie der Verbinder reicht.
+      const frei = j > 0 && j < ecken.length - 1 ? lang / 2 : lang - KNOTEN_RADIUS;
+      const teil = Math.min(ECKE, frei) / lang;
+      return [e[0] + (x - e[0]) * teil, e[1] + (y - e[1]) * teil];
+    };
+    const [a, b] = [zu(i - 1), zu(i + 1)];
+    for (let k = 0; k <= 120; k++) {
+      const t = k / 120;
+      const u = 1 - t;
+      punkte.push([u * u * a[0] + 2 * u * t * e[0] + t * t * b[0], u * u * a[1] + 2 * u * t * e[1] + t * t * b[1]]);
+    }
+  }
+  punkte.push(ecken[ecken.length - 1]);
+  // Treffen sich zwei Rundungen, entsteht ein Punkt doppelt; ohne Länge hätte er keine Richtung.
+  return punkte.filter(([x, y], i) => i === 0 || Math.hypot(x - punkte[i - 1][0], y - punkte[i - 1][1]) > 1e-6);
+}
 
-/** Kanten in Richtung `+`: außen im Uhrzeigersinn, die Arme zur Mitte hin. */
-const KANTEN = /** @type {Record<string, { von: string, nach: string, punkte: XY[] }>} */ ({
-  NW: { von: "W", nach: "N", punkte: [KNOTEN.W, ...bogen(80, 70, 2), KNOTEN.N] },
-  NO: { von: "N", nach: "O", punkte: [KNOTEN.N, ...bogen(260, 70, 3), KNOTEN.O] },
-  SO: { von: "O", nach: "S", punkte: [KNOTEN.O, ...bogen(260, 470, 0), KNOTEN.S] },
-  SW: { von: "S", nach: "W", punkte: [KNOTEN.S, ...bogen(80, 470, 1), KNOTEN.W] },
-  N: { von: "N", nach: "M", punkte: [KNOTEN.N, KNOTEN.M] },
-  O: { von: "O", nach: "M", punkte: [KNOTEN.O, KNOTEN.M] },
-  S: { von: "S", nach: "M", punkte: [KNOTEN.S, KNOTEN.M] },
-  W: { von: "W", nach: "M", punkte: [KNOTEN.W, KNOTEN.M] },
-});
+/**
+ * Kanten in Richtung `+`: außen im Uhrzeigersinn, die Arme zur Mitte hin. `ecken` sind die Punkte zwischen den Knoten.
+ * @type {Record<string, { von: string, nach: string, punkte: XY[] }>}
+ */
+const KANTEN = Object.fromEntries(
+  /** @type {[string, string, string, XY[]][]} */ ([
+    ["NW", "W", "N", [[30, 20]]],
+    ["NO", "N", "O", [[370, 20]]],
+    [
+      "SO",
+      "O",
+      "S",
+      [
+        [370, 370],
+        [212, 370],
+        [190, 510],
+      ],
+    ],
+    ["SW", "S", "W", [[30, 510]]],
+    ["N", "N", "M", []],
+    ["O", "O", "M", []],
+    [
+      "S",
+      "S",
+      "M",
+      [
+        [130, 420],
+        [250, 340],
+      ],
+    ],
+    ["W", "W", "M", []],
+  ]).map(([name, von, nach, ecken]) => [name, { von, nach, punkte: rund([KNOTEN[von], ...ecken, KNOTEN[nach]]) }]),
+);
 
 export const KANTENNAMEN = Object.keys(KANTEN);
 
@@ -125,7 +170,7 @@ export function abzweige(k) {
     const { dx, dy } = auf(kante(weiter), 0);
     // Bildschirm: y wächst nach unten, ein positives Kreuzprodukt ist eine Rechtskurve.
     const quer = ende.dx * dy - ende.dy * dx > 0 ? "rechts" : "links";
-    wege[ende.dx * dx + ende.dy * dy > 0.9 ? "gerade" : quer] = weiter;
+    wege[ende.dx * dx + ende.dy * dy > 0.7 ? "gerade" : quer] = weiter;
   }
   return wege;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fahrzeug, lageHinten, punktAuf } from "./geometrie.js";
-import { abzweige, BREITE, HOEHE, laenge, verbinder } from "./netz.js";
+import { abzweige, BREITE, HOEHE, laenge, PULT, verbinder } from "./netz.js";
 import { haltAm, masse, ORTE, PLATZ, WAGEN_LAENGE } from "./welt.js";
 
 /** @param {{x: number, y: number}} a @param {{x: number, y: number}} b */
@@ -78,8 +78,27 @@ describe("Orte", () => {
 });
 
 describe("Zeche", () => {
-  it("liegt am Arm nach 3 Uhr", () => {
-    expect(ORTE.find((o) => o.id === "zeche")?.kante).toBe("O");
+  it("liegt am Arm nach 9 Uhr, ihr Stumpfgleis läuft nach unten", () => {
+    expect(ORTE.find((o) => o.id === "zeche")?.kante).toBe("W");
+    const ende = fahrzeug("zeche", -90, 0);
+    expect(ende.y - fahrzeug("zeche", 0, 0).y).toBeGreaterThan(45);
+    expect(Math.abs(ende.dy)).toBeGreaterThan(0.9);
+  });
+});
+
+describe("Stellpult", () => {
+  it("hat unten rechts im Feld Platz: weder Gleis noch Stumpfgleis liegt darunter", () => {
+    const stumpf = ORTE.flatMap((ort) =>
+      ort.gleise.flatMap((_, g) => Array.from({ length: 60 }, (_, i) => fahrzeug(ort.id, -2 * i, g))),
+    );
+    for (const p of [...NETZ, ...stumpf]) {
+      expect(p.x < PULT.x - 8 || p.y < PULT.y - 8, `${p.x.toFixed()}/${p.y.toFixed()}`).toBe(true);
+    }
+  });
+
+  it("ist groß genug für Pfeil, Hebel und Pfeil", () => {
+    expect((BREITE - PULT.x) / BREITE).toBeGreaterThan(0.42);
+    expect((HOEHE - PULT.y) / HOEHE).toBeGreaterThan(0.24);
   });
 });
 

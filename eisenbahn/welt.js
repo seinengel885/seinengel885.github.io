@@ -18,8 +18,9 @@ import { laenge } from "./netz.js";
  */
 /**
  * Maße eines Orts: `weiche` ab Anfang des Kantenkerns, `halt` der Lok hinter der Weiche, `vorlauf` vom Weichenpunkt
- * bis zum ersten Stellplatz, `tiefe` Abstand des Stumpfgleises vom Streckengleis.
- * @typedef {{ weiche: number, halt: number, vorlauf: number, tiefe: number }} Masse
+ * bis zum ersten Stellplatz, `tiefe` Abstand des Stumpfgleises vom Streckengleis. Mit `bogen` (Radius) biegt es
+ * stattdessen im rechten Winkel ab.
+ * @typedef {{ weiche: number, halt: number, vorlauf: number, tiefe: number, bogen?: number }} Masse
  */
 /** @typedef {{ id: string, kurz: string, name: string, kante: string, gleise: ("+"|"-")[], masse?: Masse }} Ort */
 /**
@@ -53,15 +54,23 @@ export const ORTE = /** @type {Ort[]} */ ([
   { id: "stadt", kurz: "Stadt", name: "Stadt", kante: "NW", gleise: ["+"] },
   { id: "forst", kurz: "Forst", name: "Forst", kante: "SW", gleise: ["-"] },
   { id: "rangier", kurz: "Rangier", name: "Rangierbahnhof", kante: "N", gleise: ["+", "-"] },
-  { id: "dorf", kurz: "Dorf", name: "Dorf", kante: "SO", gleise: ["+"] },
-  // Der Arm ist kurz: Weiche gleich hinter der Mitte, das Stumpfgleis läuft über die Kreuzung zurück.
+  // Weiche hinter der Kurve, das Stumpfgleis biegt nach oben ab.
+  {
+    id: "dorf",
+    kurz: "Dorf",
+    name: "Dorf",
+    kante: "SO",
+    gleise: ["+"],
+    masse: { weiche: 120, halt: 100, vorlauf: 20, tiefe: 22, bogen: 30 },
+  },
+  // Das Stumpfgleis biegt vom Arm nach unten ab.
   {
     id: "zeche",
     kurz: "Zeche",
     name: "Zeche",
-    kante: "O",
-    gleise: ["-"],
-    masse: { weiche: 6, halt: 90, vorlauf: 52, tiefe: 30 },
+    kante: "W",
+    gleise: ["+"],
+    masse: { weiche: 70, halt: 100, vorlauf: 20, tiefe: 22, bogen: 30 },
   },
   { id: "saege", kurz: "Säge", name: "Sägewerk", kante: "NO", gleise: ["+"] },
 ]);
@@ -111,22 +120,22 @@ export const offen = (z, ort) => ort !== "zeche" || z.zeche;
 
 /** Stelle jedes Orts im Feld: Bild und Schild. */
 export const PLATZ = /** @type {Record<string, [number, number]>} */ ({
-  stadt: [80, 78],
-  forst: [80, 428],
-  rangier: [108, 196],
-  dorf: [247, 452],
-  zeche: [236, 316],
-  saege: [258, 86],
+  stadt: [90, 80],
+  forst: [92, 455],
+  rangier: [188, 205],
+  dorf: [274, 322],
+  zeche: [166, 318],
+  saege: [312, 96],
 });
 
 /** Maß für die Bezahlung, getrennt von der Zeichnung: Ein verschobenes Bild ändert keinen Lohn. */
 const LAGE = /** @type {Record<string, [number, number]>} */ ({
-  stadt: [80, 78],
-  forst: [80, 428],
-  rangier: [108, 196],
-  dorf: [256, 452],
-  zeche: [236, 316],
-  saege: [258, 86],
+  stadt: [90, 80],
+  forst: [92, 455],
+  rangier: [188, 205],
+  dorf: [274, 322],
+  zeche: [166, 318],
+  saege: [312, 96],
 });
 
 /** Abstand zweier Orte in Stufen von 1 (nah) bis 4. @param {string} a @param {string} b */

@@ -21,8 +21,7 @@ let vorher = 0;
 let gespeichert = 0;
 
 function passeAn() {
-  const rahmen = feld.parentElement?.getBoundingClientRect();
-  if (!rahmen) return;
+  const rahmen = el("eb-rahmen").getBoundingClientRect();
   const mass = Math.min(rahmen.width / BREITE, rahmen.height / HOEHE);
   feld.style.width = `${BREITE * mass}px`;
   feld.style.height = `${HOEHE * mass}px`;
@@ -75,7 +74,7 @@ beiKlick("eb-ausbau", () =>
 );
 
 document.addEventListener("visibilitychange", () => speichere(spiel));
-new ResizeObserver(passeAn).observe(/** @type {HTMLElement} */ (feld.parentElement));
+new ResizeObserver(passeAn).observe(el("eb-rahmen"));
 passeAn();
 meldeServiceWorkerAn("sw.js");
 requestAnimationFrame((jetzt) => {

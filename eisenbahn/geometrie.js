@@ -31,10 +31,14 @@ function stumpf(id, gleis) {
   const seite = ort.kante.length > 1 && richtung === "-" ? -1 : 1;
   /** @type {[number, number][]} */
   const punkte = [];
-  const { weiche, vorlauf, tiefe } = masse(id);
+  const { weiche, vorlauf, tiefe, bogen } = masse(id);
   const k = kante(`${ort.kante}${richtung}`);
   const ab = KNOTEN_RADIUS + weiche;
   for (let zurueck = 0; zurueck <= Math.max(ab, vorlauf + 6 * WAGEN_LAENGE); zurueck += 0.5) {
+    if (bogen) {
+      punkte.push(abgebogen(auf(k, ab), seite, bogen, zurueck));
+      continue;
+    }
     // Reicht das Stumpfgleis über den Anfang der Kante hinaus, läuft es gerade weiter.
     const p = auf(k, ab - zurueck);
     const ueber = Math.min(0, ab - zurueck);
@@ -45,6 +49,17 @@ function stumpf(id, gleis) {
   l = linie(punkte);
   stuempfe.set(name, l);
   return l;
+}
+
+/**
+ * Stumpfgleis, das vom Weichenpunkt `p` rückwärts im Viertelkreis abbiegt und dann gerade wegführt.
+ * @param {Punkt} p @param {number} seite @param {number} radius @param {number} weg @returns {[number, number]}
+ */
+function abgebogen(p, seite, radius, weg) {
+  const w = Math.min(weg / radius, Math.PI / 2);
+  const zurueck = radius * Math.sin(w);
+  const quer = seite * (radius * (1 - Math.cos(w)) + Math.max(0, weg - (radius * Math.PI) / 2));
+  return [p.x - p.dx * zurueck - p.dy * quer, p.y - p.dy * zurueck + p.dx * quer];
 }
 
 /**

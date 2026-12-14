@@ -139,12 +139,14 @@ describe("Fracht", () => {
     z.zug.ort = "saege";
     const korn = z.wagen[z.zug.wagen[1]];
     korn.ladung = { von: "stadt", nach: "saege", ware: "K", seit: -1000, anteil: 1 };
+    const voll = lohn(z, /** @type {import("./welt.js").Ladung} */ ({ ...korn.ladung }));
     lauf(z, 3);
     expect(korn.ladung?.anteil).toBeCloseTo(0.5, 1);
-    expect(z.geld).toBe(10);
+    expect(z.geld).toBeGreaterThan(0);
+    expect(z.geld).toBeLessThan(voll);
     lauf(z, 4);
     expect(korn.ladung).toBeNull();
-    expect(z.geld).toBe(20);
+    expect(z.geld).toBe(voll);
   });
 
   it("zahlt für einen halb geladenen Wagen nur die Hälfte", () => {
@@ -152,14 +154,15 @@ describe("Fracht", () => {
     z.zug.ort = "saege";
     const korn = z.wagen[z.zug.wagen[1]];
     korn.ladung = { von: "stadt", nach: "saege", ware: "K", seit: -1000, anteil: 0.5 };
+    const voll = lohn(z, /** @type {import("./welt.js").Ladung} */ ({ ...korn.ladung, anteil: 1 }));
     lauf(z, 4);
     expect(korn.ladung).toBeNull();
-    expect(z.geld).toBe(10);
+    expect(z.geld).toBeCloseTo(voll / 2, -1);
   });
 
   it("zahlt nach dem Abstand der Orte, in beide Richtungen gleich", () => {
     const z = still();
-    const nah = { von: "rangier", nach: "stadt", ware: /** @type {const} */ ("K"), seit: -1000, anteil: 1 };
+    const nah = { von: "zeche", nach: "dorf", ware: /** @type {const} */ ("K"), seit: -1000, anteil: 1 };
     const weit = { ...nah, von: "dorf", nach: "forst" };
     expect(lohn(z, nah)).toBe(20);
     expect(lohn(z, weit)).toBeGreaterThan(20);

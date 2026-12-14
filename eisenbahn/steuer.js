@@ -1,4 +1,4 @@
-/* Fahrpult unter dem Spielfeld: Richtungspfeile und Fahrhebel. */
+/* Stellpult unten rechts im Spielfeld: Richtungspfeile und Fahrhebel. */
 import { moeglich, schalte, setzePfeil } from "./fahren.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
