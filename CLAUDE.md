@@ -40,7 +40,7 @@
 - Claude arbeitet lokal, testet selbst (Playwright; Testserver siehe `testen.md` im App-Wissen).
   Nur in der Home-Bildschirm-App Sichtbares (z. B. Tastatur): Bildschirmfotos aus Playwright.
 - **Keine Artefakt-Vorschau:** Etwas ist entweder ein Artefakt oder eine App, nie beides.
-- Ist eine Änderung fertig und getestet, fragt Claude, ob sie live gehen soll. Nach Zustimmung direkt auf `main` pushen (GitHub Pages liefert von `main` aus) –
+- Ist eine Änderung fertig und getestet (`check` und `e2e` grün), geht Claude ohne Rückfrage live (der Nutzer hat das dauerhaft erlaubt): direkt auf `main` pushen (GitHub Pages liefert von `main` aus) –
   ohne Pull Request, ohne weitere Branches. Vorher `git fetch origin main` und `origin/main` mergen, nie mit force pushen. Den Arbeitsbranch darf Claude jederzeit pushen (Sicherung).
 - **Bei jedem Push auf `main`: `shared/version.js` ergänzen**: oben in `SITE_VERSIONEN` einen Eintrag mit der nächsten `nr`, `stand` (Zeit Europe/Berlin) und `was` (kurz, was neu ist). Näheres: `docs/architektur.md`.
 
