@@ -9,17 +9,12 @@
   Zugriff nur für Adressen in `public.allowed_users`.
 - **Antworten kurz und stichpunktartig.** Keine langen Erklärungen, keine Wiederholung des Bisherigen.
 
-## Ablauf nach Größe
-| Größe | Vorgehen |
-|---|---|
-| Neue App, großes Feature, Architektur | `superpowers:brainstorming` → `writing-plans` → Umsetzung selbst (`executing-plans`, TDD je Aufgabe) → `verification-before-completion`. Eigene Prüfung (Prüfer-Helfer) nur für riskante Aufgaben: Datenverlust, Datenumzug, Rechte/Sicherheit, Live-Gang. Am Ende eine Gesamtprüfung. Helfer sparsam, günstigstes passendes Modell. |
-| Normale Änderung | kurzer Plan im Gespräch, Test zuerst, `check` grün, am Ende Review (`/code-review` oder Prüfer) |
-| Kleinkram | direkt ändern, `check` grün |
-| Fehler | immer `superpowers:systematic-debugging` |
-
-- Rollen in `.claude/agents/`: `umsetzer` (sonnet, eine Aufgabe mit TDD), `sucher` (haiku, suchen), `testlaeufer` (haiku, Prüfungen), `pruefer` (opus, Review).
-- `npm run check` (Biome, tsc, Vitest, Zeilen, CSS/HTML, jscpd, Migrationen, Privat) muss grün sein; der Stop-Hook führt ihn aus.
-  `npm run e2e` (Playwright, Desktop + iPhone) vor jedem Push auf `main`.
+## Ablauf
+- Allgemeines Vorgehen steht in `PROGRAMMIEREN.md` (Repo `zentrale`): offene Fragen vorab klären, dann autonom bauen, selbst prüfen und spielen. Skills wählt Claude nach Nutzen.
+- Riskante Aufgaben (Datenverlust, Datenumzug, Rechte/Sicherheit, Live-Gang) von `pruefer` gegenlesen lassen.
+- Rollen in `.claude/agents/`: `umsetzer`, `sucher`, `testlaeufer`, `pruefer`.
+- Beim Bauen nur die Tests zur geänderten Stelle. Vor dem Commit: `npm run check` und `npm run e2e` komplett und sauber grün, auch bei Altlasten in fremden Dateien (dann gleich beheben).
+- Tests mit vielen Punktpaaren: ein `expect` am Ende statt je Paar (sonst Zeitlimit).
 
 ## Code
 - Ursache beheben, nicht drumherum bauen. Erst prüfen, ob die native Browser-Funktion reicht; keine Hilfsskripte, die einen eigenen Fehler ausgleichen.
