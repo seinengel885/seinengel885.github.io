@@ -1,11 +1,14 @@
 /* Nachfrage, Be- und Entladen, Bezahlung. */
-import { EILZEIT, entfernung, MAX_WARTEN, STRECKEN, WAREN } from "./welt.js";
+import { EILZEIT, entfernung, STRECKEN, WAREN } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 /** @typedef {import("./welt.js").Wagen} Wagen */
 
-/** Ausbaustufe eines Ortes (1–4), wächst mit den Lieferungen. @param {Spiel} z @param {string} ort */
-export const groesse = (z, ort) => Math.min(4, 1 + Math.floor((z.geliefert[ort] ?? 0) / 8));
+/** Größe eines Ortes (1–4): Jede Ausbaustufe, die der Spieler bezahlt, bringt mehr Nachfrage. @param {Spiel} z @param {string} ort */
+export const groesse = (z, ort) => 1 + (z.ausbau?.[ort] ?? 0);
+
+/** Wie viele Ladungen auf einer Strecke höchstens warten: Größere Orte lagern mehr. @param {Spiel} z @param {import("./welt.js").Fracht & { max: number, klein?: boolean }} s */
+export const lager = (z, s) => s.max + (s.klein ? 0 : groesse(z, s.von) - 1);
 
 /** Lohn für eine Wagenladung. @param {Spiel} z @param {import("./welt.js").Ladung} l */
 export function lohn(z, l) {
@@ -18,13 +21,14 @@ export function lohn(z, l) {
 export function neueNachfrage(z, dt) {
   if (z.flaute) return;
   STRECKEN.forEach((strecke, i) => {
-    if (strecke.ware === "C" && !z.zeche) return;
+    if (!z.zeche && (strecke.von === "zeche" || strecke.nach === "zeche")) return;
     z.takt[i] -= dt;
     if (z.takt[i] > 0) return;
-    z.takt[i] += strecke.takt * (1.1 - 0.1 * groesse(z, strecke.von));
+    // Je Ausbaustufe des Herkunftsorts ein gutes Drittel mehr Nachfrage.
+    z.takt[i] += strecke.takt / (1 + 0.35 * (groesse(z, strecke.von) - 1));
     const { von, nach, ware } = strecke;
     const liegen = z.warten.filter((f) => f.von === von && f.nach === nach && f.ware === ware);
-    if (liegen.length < MAX_WARTEN) z.warten.push({ von, nach, ware });
+    if (liegen.length < lager(z, strecke)) z.warten.push({ von, nach, ware });
   });
 }
 
@@ -61,6 +65,16 @@ export function gibZurueck(z, w) {
   if (!l || l.menge !== undefined || l.anteil >= MINDESTSTAND) return;
   z.warten.unshift({ von: l.von, nach: l.nach, ware: l.ware });
   w.ladung = null;
+}
+
+/**
+ * Wird der Wagen gerade be- oder entladen? Nur dann zeigt er einen Balken.
+ * @param {Wagen} w @param {string} ort Ort, an dem er steht
+ */
+export function arbeitet(w, ort) {
+  const l = w.ladung;
+  if (!l || l.anteil >= 1) return false;
+  return l.nach === ort || (l.von === ort && l.menge === undefined);
 }
 
 /**

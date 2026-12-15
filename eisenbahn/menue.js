@@ -1,4 +1,4 @@
-/* Bottom-Sheet „Ausbau“: Käufe, Neubeginn und Versionszeile. */
+/* Bottom-Sheets: „Ausbau“ mit Käufen und Versionszeile, „Neu beginnen“ mit Rückfrage. */
 import { h } from "../shared/js/dom.js";
 import { oeffneSheet } from "../shared/js/sheet.js";
 import { angebote, kaufe } from "./kauf.js";
@@ -12,7 +12,7 @@ version?.remove();
 
 /**
  * @param {Spiel} z
- * @param {(neu?: Spiel) => void} geaendert nach einem Kauf oder mit dem neuen Spiel
+ * @param {() => void} geaendert nach einem Kauf
  */
 export function oeffneAusbau(z, geaendert) {
   const liste = h("div", { class: "eb-angebote" });
@@ -35,16 +35,20 @@ export function oeffneAusbau(z, geaendert) {
     );
   fuelle();
 
-  const neu = h("button", { type: "button", class: "b-knopf b-knopf--gefahr" }, "Neu beginnen");
-  neu.addEventListener("click", () => {
-    if (neu.dataset.sicher) {
-      geaendert(neuesSpiel());
-      sheet.schliessen();
-      return;
-    }
-    neu.dataset.sicher = "1";
-    neu.textContent = "Wirklich alles löschen?";
+  oeffneSheet(h("div", {}, liste, version), { titel: "Ausbau" });
+}
+
+/** Fragt nach, bevor der Spielstand gelöscht wird. @param {(neu: Spiel) => void} neu bekommt das neue Spiel */
+export function oeffneNeubeginn(neu) {
+  const ja = h("button", { type: "button", class: "b-knopf b-knopf--gefahr" }, "Alles löschen und neu beginnen");
+  const nein = h("button", { type: "button", class: "b-knopf" }, "Abbrechen");
+  const sheet = oeffneSheet(h("p", {}, "Geld, Wagen, Gleise und Ausbau gehen verloren."), {
+    titel: "Neu beginnen?",
+    fuss: [nein, ja],
   });
-  const inhalt = h("div", {}, liste, neu, version);
-  const sheet = oeffneSheet(inhalt, { titel: "Ausbau" });
+  nein.addEventListener("click", () => sheet.schliessen());
+  ja.addEventListener("click", () => {
+    neu(neuesSpiel());
+    sheet.schliessen();
+  });
 }

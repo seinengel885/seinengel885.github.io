@@ -3,7 +3,7 @@ import { meldeServiceWorkerAn } from "../shared/js/sw-anmelden.js";
 import { BREITE, HOEHE } from "./geometrie.js";
 import { bauOrt, zeigeLeiste } from "./leiste.js";
 import { tick } from "./logik.js";
-import { oeffneAusbau } from "./menue.js";
+import { oeffneAusbau, oeffneNeubeginn } from "./menue.js";
 import { PULT } from "./netz.js";
 import { ladeSpiel, speichere } from "./speicher.js";
 import { verbinde, zeigeSteuer } from "./steuer.js";
@@ -70,8 +70,15 @@ beiKlick("eb-tempo", () => {
   el("eb-tempo").setAttribute("aria-pressed", String(tempo === 2));
 });
 beiKlick("eb-ausbau", () =>
-  oeffneAusbau(spiel, (neu) => {
-    if (neu) spiel = neu;
+  oeffneAusbau(spiel, () => {
+    speichere(spiel);
+    delete leiste.dataset.stand;
+  }),
+);
+
+beiKlick("eb-neu", () =>
+  oeffneNeubeginn((neu) => {
+    spiel = neu;
     speichere(spiel);
     delete leiste.dataset.stand;
   }),

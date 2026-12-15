@@ -52,7 +52,7 @@ describe("Hebel", () => {
     schalte(z, "stopp");
     const angekuendigt = naechsterHalt(z)?.ort;
     expect(angekuendigt).toBeDefined();
-    for (let i = 0; i < 1200 && !z.zug.ort; i++) tick(z, 0.05);
+    for (let i = 0; i < 6000 && !z.zug.ort; i++) tick(z, 0.05);
     expect(z.zug.ort).toBe(angekuendigt);
   });
 

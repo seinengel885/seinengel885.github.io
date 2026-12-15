@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fahrzeug, lageHinten, punktAuf, stumpf } from "./geometrie.js";
 import { abzweige, BREITE, HOEHE, laenge, PULT, verbinder } from "./netz.js";
-import { haltAm, masse, maxJeRichtung, maxPlaetze, ORTE, PLATZ, WAGEN_LAENGE } from "./welt.js";
+import { bahnsteig, haltAm, MAX_KRAFT, masse, maxJeRichtung, maxPlaetze, ORTE, PLATZ, WAGEN_LAENGE } from "./welt.js";
 
 /** @param {{x: number, y: number}} a @param {{x: number, y: number}} b */
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -16,7 +16,7 @@ const NETZ = RICHTUNGEN.flatMap((k) =>
 /** Alle reservierten Plätze für Stumpfgleise, ob gebaut oder nicht. */
 const PLAETZE = ORTE.flatMap((ort) =>
   /** @type {const} */ (["+", "-"]).flatMap((richtung) =>
-    Array.from({ length: maxJeRichtung(ort.id) }, (_, nr) => ({
+    Array.from({ length: maxJeRichtung(ort.id, richtung) }, (_, nr) => ({
       ort,
       richtung,
       nr,
@@ -56,8 +56,24 @@ describe("Orte", () => {
         expect(haltAm(ort, r), ort.id).toBeLessThanOrEqual(laenge(`${ort.kante}${r}`));
       }
       expect(masse(ort.id).weiche).toBeLessThan(laenge(`${ort.kante}+`));
-      // Der längste Zug (fünf Wagen) steht zum Rangieren ganz hinter der Weiche.
-      expect(masse(ort.id).halt, ort.id).toBeGreaterThanOrEqual(5 * WAGEN_LAENGE + 8);
+      // Der längste Zug steht ganz hinter der Weiche, in jeder Richtung.
+      for (const r of /** @type {const} */ (["+", "-"])) {
+        expect(masse(ort.id, r).halt, `${ort.id}${r}`).toBeGreaterThanOrEqual(MAX_KRAFT * WAGEN_LAENGE);
+      }
+    }
+  });
+
+  it("haben einen Bahnsteig, an dem der längste Zug in beiden Richtungen mit Lok und allen Wagen steht", () => {
+    for (const ort of ORTE) {
+      const { von, bis } = bahnsteig(ort);
+      const vorn = haltAm(ort, "+");
+      const gegen = laenge(`${ort.kante}+`) - haltAm(ort, "-");
+      // Plus-Zug: Lok am Ende des Bahnsteigs, Minus-Zug: Lok an seinem Anfang.
+      expect(vorn - MAX_KRAFT * WAGEN_LAENGE - WAGEN_LAENGE / 2, ort.id).toBeGreaterThanOrEqual(von);
+      expect(vorn, ort.id).toBeLessThanOrEqual(bis);
+      expect(gegen, ort.id).toBeGreaterThanOrEqual(von);
+      expect(gegen + MAX_KRAFT * WAGEN_LAENGE + WAGEN_LAENGE / 2, ort.id).toBeLessThanOrEqual(bis + 2);
+      expect(bis - von, ort.id).toBeLessThan(135);
     }
   });
 
@@ -107,11 +123,9 @@ describe("Orte", () => {
 describe("Zeche", () => {
   it("liegt am Arm nach 9 Uhr, ihre Stumpfgleise biegen nach oben ab", () => {
     expect(ORTE.find((o) => o.id === "zeche")?.kante).toBe("W");
-    for (const richtung of /** @type {const} */ (["+", "-"])) {
-      const ende = fahrzeug("zeche", -84, richtung);
-      expect(fahrzeug("zeche", 0, richtung).y - ende.y).toBeGreaterThan(40);
-      expect(Math.abs(ende.dy)).toBeGreaterThan(0.9);
-    }
+    const ende = fahrzeug("zeche", -84, "+");
+    expect(fahrzeug("zeche", 0, "+").y - ende.y).toBeGreaterThan(40);
+    expect(Math.abs(ende.dy)).toBeGreaterThan(0.9);
   });
 });
 

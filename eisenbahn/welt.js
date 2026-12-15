@@ -1,5 +1,6 @@
 /* Feste Werte der Welt und die gemeinsamen Typen. Längen in Gleiseinheiten; ein Fahrzeug ist WAGEN_LAENGE lang.
    Jeder Ort liegt an einer Kante des Netzes; seine Stumpfgleise zweigen je in eine feste Fahrtrichtung ab. */
+import { laenge } from "./netz.js";
 
 /** @typedef {"P"|"K"|"H"|"C"} Ware Personen, Korn, Holz, Kohle; zugleich der Wagentyp */
 /** @typedef {{ von: string, nach: string, ware: Ware }} Fracht */
@@ -10,8 +11,9 @@
 /** @typedef {{ id: number, typ: Ware, ladung: Ladung|null }} Wagen */
 /** @typedef {{ art: "ab"|"an", gleis: number, anzahl: number, zurueck: boolean }} Manoever */
 /**
- * `spur` sind die befahrenen Stücke, `w` der Weg der Lok im letzten; `u` ist ihr Abstand zur Weiche beim Rangieren.
- * @typedef {{ wagen: number[], spur: string[], w: number, u: number, ort: string|null, fahrt: "voll"|"stopp",
+ * `spur` sind die befahrenen Stücke, `w` der Weg der Lok im letzten; `u` ist ihr Abstand zur Weiche beim Rangieren,
+ * `v` ihre Geschwindigkeit.
+ * @typedef {{ wagen: number[], spur: string[], w: number, u: number, v: number, ort: string|null, fahrt: "voll"|"stopp",
  *   pfeil: "links"|"rechts"|null, manoever: Manoever|null }} Zug
  */
 /**
@@ -37,8 +39,9 @@
  * @property {number} geld
  * @property {number} kraft höchste Wagenzahl der Lok
  * @property {number} tempo gekaufte Tempo-Stufen
- * @property {number} stufe Verlängerungen aller Stumpfgleise aus früheren Fassungen
  * @property {Record<string, number>} [mehr] zugekaufte Stellplätze je `ort:nr`
+ * @property {Record<string, number>} [ausbau] Ausbaustufen der Orte (0 bis 3)
+ * @property {number} [stand] Fassung des Spielstands (für den Umzug alter Stände)
  * @property {Record<string, ("+"|"-")[]>} [gebaut] selbst gebaute Stumpfgleise je Ort, in Bau-Reihenfolge
  * @property {boolean} zeche
  * @property {boolean} [flaute] keine neue Nachfrage (Tests)
@@ -89,7 +92,8 @@ export const ORTE = /** @type {Ort[]} */ ([
     name: "Zeche",
     kante: "W",
     gleise: ["+"],
-    faecher: { "+": { weiche: 50, seite: -1, form: 24 }, "-": { weiche: 50, seite: 1, form: 24 } },
+    // Nach Westen hält der Zug am selben Bahnsteig, hat aber kein Abstellgleis: Die Kante ist zu kurz für zwei Fächer.
+    faecher: { "+": { weiche: 50, seite: -1, form: 24 }, "-": { weiche: 1, seite: 1, form: 24 } },
   },
   {
     id: "saege",
@@ -112,41 +116,77 @@ export const WAREN = {
   C: { name: "Kohle", kurz: "Kohle", lohn: 60, dauer: 20 },
 };
 
-/** Strecken mit Abstand der Nachfrage in Sekunden. */
-export const STRECKEN = /** @type {(Fracht & { takt: number })[]} */ ([
-  { von: "stadt", nach: "dorf", ware: "P", takt: 22 },
-  { von: "dorf", nach: "stadt", ware: "P", takt: 24 },
-  { von: "saege", nach: "stadt", ware: "P", takt: 60 },
-  { von: "dorf", nach: "stadt", ware: "K", takt: 30 },
-  { von: "forst", nach: "saege", ware: "H", takt: 34 },
-  { von: "zeche", nach: "saege", ware: "C", takt: 48 },
-  { von: "zeche", nach: "stadt", ware: "C", takt: 56 },
-  { von: "stadt", nach: "saege", ware: "P", takt: 60 },
+/**
+ * Strecken mit Abstand der Nachfrage in Sekunden und der Zahl Ladungen, die höchstens warten. Orte mit `klein`
+ * schicken immer nur eine Ladung, größere wachsen mit dem Ausbau. Neue Strecken kommen ans Ende: `Spiel.takt` zählt
+ * nach der Reihenfolge.
+ */
+export const STRECKEN = /** @type {(Fracht & { takt: number, max: number, klein?: boolean })[]} */ ([
+  { von: "stadt", nach: "dorf", ware: "P", takt: 80, max: 2 },
+  { von: "dorf", nach: "stadt", ware: "P", takt: 88, max: 2 },
+  { von: "saege", nach: "stadt", ware: "P", takt: 180, max: 1, klein: true },
+  { von: "dorf", nach: "stadt", ware: "K", takt: 120, max: 2 },
+  { von: "forst", nach: "saege", ware: "H", takt: 130, max: 2 },
+  { von: "zeche", nach: "saege", ware: "C", takt: 180, max: 2 },
+  { von: "zeche", nach: "stadt", ware: "C", takt: 220, max: 2 },
+  { von: "stadt", nach: "saege", ware: "P", takt: 180, max: 1, klein: true },
+  { von: "stadt", nach: "zeche", ware: "P", takt: 200, max: 1, klein: true },
+  { von: "zeche", nach: "stadt", ware: "P", takt: 200, max: 1, klein: true },
 ]);
 
-export const MAX_WARTEN = 4;
 /** Sekunden ab dem Beladen, in denen es den Eilzuschlag gibt. */
 export const EILZEIT = 90;
-export const MAX_KRAFT = 5;
+export const MAX_KRAFT = 6;
 
 /** @param {string} ort */
 export const ortNummer = (ort) => ORTE.findIndex((o) => o.id === ort);
+
+/** Länge des längsten Zuges hinter der Lok. */
+const ZUGLAENGE = MAX_KRAFT * WAGEN_LAENGE;
+
+/**
+ * Abstand der haltenden Lok zur Weiche je Ort und Richtung. In Richtung `+` genügt HALT. In Richtung `-` steht die
+ * Lok dort, wo der Zug der Gegenrichtung beginnt, damit beide Züge am selben Bahnsteig stehen: Er reicht von einem
+ * Ende, an dem das Signal der einen Richtung steht, bis zum anderen.
+ * @type {Record<string, Record<"+"|"-", number>>}
+ */
+const HALTE = Object.fromEntries(
+  ORTE.map((o) => {
+    const plus = o.faecher["+"].weiche + HALT;
+    const minus = laenge(`${o.kante}+`) - (plus - ZUGLAENGE);
+    return [o.id, { "+": HALT, "-": Math.max(HALT, minus - o.faecher["-"].weiche) }];
+  }),
+);
+
 /**
  * Maße am Ort in Fahrtrichtung `richtung`: Weiche, Halt der Lok dahinter und Weg bis zum ersten Stellplatz.
  * @param {string} ort @param {"+"|"-"} [richtung]
  */
 export const masse = (ort, richtung) => {
   const o = ORTE[ortNummer(ort)];
-  return { weiche: o.faecher[richtung ?? o.gleise[0]].weiche, halt: HALT, vorlauf: UEBERGANG };
+  const r = richtung ?? o.gleise[0];
+  return { weiche: o.faecher[r].weiche, halt: HALTE[ort][r], vorlauf: UEBERGANG };
 };
 /**
- * Wo die Lok in Fahrtrichtung `richtung` am Ort hält (Weg im Kantenkern): hinter der Weiche dieser Richtung.
+ * Wo die Lok in Fahrtrichtung `richtung` am Ort hält (Weg im Kantenkern): hinter der Weiche dieser Richtung, am Ende
+ * des Bahnsteigs.
  * @param {Ort} ort @param {"+"|"-"} richtung
  */
-export const haltAm = (ort, richtung) => ort.faecher[richtung].weiche + HALT;
+export const haltAm = (ort, richtung) => ort.faecher[richtung].weiche + HALTE[ort.id][richtung];
 
-/** So viele Stumpfgleise passen je Fahrtrichtung an den Ort. @param {string} ort */
-export const maxJeRichtung = (ort) => (ort === "rangier" ? 3 : 2);
+/**
+ * Bahnsteig eines Orts im Kantenkern in Richtung `+`: von der Stelle, an der die Lok des Gegenzugs hält, bis zur Lok
+ * des Zuges in Richtung `+`, je ein Stück darüber hinaus.
+ * @param {Ort} ort @returns {{ von: number, bis: number }}
+ */
+export function bahnsteig(ort) {
+  const nach = haltAm(ort, "+");
+  const gegen = laenge(`${ort.kante}+`) - haltAm(ort, "-");
+  return { von: Math.min(gegen, nach - ZUGLAENGE) - 12, bis: nach + 10 };
+}
+
+/** So viele Stumpfgleise passen je Fahrtrichtung an den Ort. @param {string} ort @param {"+"|"-"} richtung */
+export const maxJeRichtung = (ort, richtung) => (ort === "zeche" && richtung === "-" ? 0 : ort === "rangier" ? 3 : 2);
 
 /**
  * Stumpfgleise eines Orts in der Reihenfolge ihrer Nummern (`ort:nr`). `nr` zählt im Fächer der Richtung von der
@@ -190,12 +230,12 @@ export function entfernung(a, b) {
   return Math.min(4, Math.max(1, Math.round(weg / 130)));
 }
 
-/** Stellplätze eines neuen Stumpfgleises und so weit, wie es sich verlängern lässt. @param {string} ort */
-export const grundPlaetze = (ort) => (ort === "rangier" ? 3 : 2);
+/** Ein neues Stumpfgleis fasst einen Wagen; verlängern lässt es sich bis `maxPlaetze`. */
+export const GRUND_PLAETZE = 1;
 /** @param {string} ort */
 export const maxPlaetze = (ort) => (ort === "rangier" ? 5 : 4);
 /** Stellplätze eines Stumpfgleises. @param {Spiel} z @param {string} ort @param {number} [gleis] */
 export const plaetze = (z, ort, gleis = 0) =>
-  Math.min(maxPlaetze(ort), grundPlaetze(ort) + z.stufe + (z.mehr?.[`${ort}:${gleis}`] ?? 0));
+  Math.min(maxPlaetze(ort), GRUND_PLAETZE + (z.mehr?.[`${ort}:${gleis}`] ?? 0));
 /** Ortsmaß am Prellbock. @param {Spiel} z @param {string} ort @param {number} [gleis] */
 export const prellbock = (z, ort, gleis = 0) => -(masse(ort).vorlauf + plaetze(z, ort, gleis) * WAGEN_LAENGE);

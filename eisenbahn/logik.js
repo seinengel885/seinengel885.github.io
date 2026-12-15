@@ -1,7 +1,7 @@
 /* Spielzustand, Fahren und Kuppeln (ohne DOM).
    Am Ort liegt die Lok im Maß `u` (Abstand zur Weiche, negativ im Stumpfgleis); Wagen i folgt bei u − i·Länge.
    Gekuppelt wird nur am Zugende: Der Zug schiebt ins Stumpfgleis, gibt ab oder holt und fährt zurück. */
-import { fahreWeiter, stelleEin } from "./fahren.js";
+import { fahreWeiter, neuesTempo, stelleEin } from "./fahren.js";
 import { arbeite, neueNachfrage } from "./fracht.js";
 import { gleiseAm, HALT, masse, ORTE, plaetze, prellbock, STRECKEN, SW, WAGEN_LAENGE } from "./welt.js";
 
@@ -11,6 +11,11 @@ export { offen } from "./welt.js";
 /** @typedef {import("./welt.js").Ware} Ware */
 
 export const RANGIERTEMPO = 70;
+/** Anfahren und Bremsen beim Rangieren, kräftiger als auf der Strecke: Die Wege sind kurz. */
+const RANGIER_ANFAHREN = 70;
+const RANGIER_BREMSEN = 90;
+/** Fassung des Spielstands; ältere Stände setzt `speicher.js` um. */
+export const STAND = 2;
 
 /** Legt einen neuen Wagen an und gibt seine Id zurück. @param {Spiel} z @param {Ware} typ */
 export function neuerWagen(z, typ) {
@@ -25,6 +30,7 @@ export const startzug = (wagen) => ({
   spur: ["N+"],
   w: SW + HALT,
   u: HALT,
+  v: 0,
   ort: "rangier",
   fahrt: "stopp",
   pfeil: null,
@@ -50,7 +56,10 @@ export function neuesSpiel() {
     geld: 0,
     kraft: 3,
     tempo: 0,
-    stufe: 0,
+    stand: STAND,
+    // Der erste Rangiergleis-Platz fasst drei Wagen, alle weiteren Gleise anfangs einen.
+    mehr: { "rangier:0": 2 },
+    ausbau: {},
     zeche: false,
   };
   for (const ort of ORTE) for (let i = 0; i < ort.gleise.length; i++) z.gleise[`${ort.id}:${i}`] = [];
@@ -65,7 +74,9 @@ export function neuesSpiel() {
  * @param {Spiel} z @param {"ab"|"an"} art @param {number} gleis @param {number} anzahl
  */
 function rangiere(z, art, gleis, anzahl) {
-  z.zug.u = masse(/** @type {string} */ (z.zug.ort)).halt;
+  const ort = /** @type {string} */ (z.zug.ort);
+  z.zug.u = masse(ort, gleiseAm(z, ort)[gleis].richtung).halt;
+  z.zug.v = 0;
   z.zug.manoever = { art, gleis, anzahl, zurueck: false };
 }
 
@@ -76,6 +87,13 @@ const bereit = (z) => z.zug.ort !== null && !z.zug.manoever;
 export function richtungPasst(z, gleis) {
   const ort = ORTE.find((o) => o.id === z.zug.ort);
   return !!ort && z.zug.spur[z.zug.spur.length - 1] === `${ort.kante}${gleiseAm(z, ort.id)[gleis]?.richtung}`;
+}
+
+/** Nummern der Stumpfgleise am Ort, die hinter dem Zug abzweigen. @param {Spiel} z @returns {number[]} */
+export function erreichbare(z) {
+  const ort = z.zug.ort;
+  if (!ort) return [];
+  return gleiseAm(z, ort).flatMap((_, g) => (richtungPasst(z, g) ? [g] : []));
 }
 
 /**
@@ -104,9 +122,6 @@ export function ankoppeln(z, gleis, anzahl) {
   return true;
 }
 
-/** @param {number} von @param {number} nach @param {number} schritt */
-const naeher = (von, nach, schritt) => (Math.abs(nach - von) <= schritt ? nach : von + Math.sign(nach - von) * schritt);
-
 /** @param {Spiel} z @param {number} dt */
 function schiebe(z, dt) {
   const { zug } = z;
@@ -117,9 +132,13 @@ function schiebe(z, dt) {
   const { richtung } = gleiseAm(z, ort)[m.gleis];
   const { weiche, halt } = masse(ort, richtung);
   const ziel = m.zurueck ? halt : prellbock(z, ort, m.gleis) + (liegen.length + zug.wagen.length) * WAGEN_LAENGE;
-  zug.u = naeher(zug.u, ziel, RANGIERTEMPO * dt);
+  // Anfahren und Bremsen wie auf der Strecke, nur kräftiger: Am Ziel steht die Lok.
+  const weg = Math.abs(ziel - zug.u);
+  zug.v = neuesTempo(zug.v, RANGIERTEMPO, weg, dt, RANGIER_ANFAHREN, RANGIER_BREMSEN);
+  zug.u = Math.abs(ziel - zug.u) <= zug.v * dt ? ziel : zug.u + Math.sign(ziel - zug.u) * zug.v * dt;
   zug.w = weiche + zug.u;
   if (zug.u !== ziel) return;
+  zug.v = 0;
   if (m.zurueck) {
     zug.manoever = null;
     return;

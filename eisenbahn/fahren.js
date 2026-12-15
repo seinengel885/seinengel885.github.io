@@ -8,6 +8,11 @@ import { haltAm, ORTE, offen } from "./welt.js";
 /** @typedef {import("./netz.js").Weg} Weg */
 
 const FAHRTEMPO = 55;
+/** Anfahren und Bremsen auf der Strecke in Einheiten je Sekunde zum Quadrat. */
+export const ANFAHREN = 26;
+export const BREMSEN = 34;
+/** Langsamstes Tempo kurz vor dem Halt, damit der Zug ihn auch erreicht. */
+const SCHLEICHEN = 5;
 /** Länge der Spur, die hinter der Lok gemerkt wird (längster Zug samt Reserve). */
 const SPURLAENGE = 150;
 
@@ -59,22 +64,54 @@ function folge(stueck, pfeil) {
 /** @param {string} stueck @returns {"+"|"-"} */
 const richtungVon = (stueck) => (stueck.endsWith("+") ? "+" : "-");
 
-/** Ort und Fahrtrichtung, wo der Zug halten wird oder steht; `null` bei voller Fahrt. @param {Spiel} z */
-export function naechsterHalt(z) {
+/** Bremsweg aus dem Tempo `v`. @param {number} v @param {number} [bremsen] */
+export const bremsweg = (v, bremsen = BREMSEN) => (v * v) / (2 * bremsen);
+
+/**
+ * Der nächste Halt, den der Zug auf Stopp noch erreicht: Ort, Fahrtrichtung und Weg dorthin. Ein Halt, der näher liegt
+ * als der Bremsweg, bleibt unbeachtet; der Zug fährt dann bis zum nächsten Ort. Voll heißt: kein Halt.
+ * @param {Spiel} z
+ */
+export function halteVoraus(z) {
   if (z.zug.fahrt === "voll") return null;
-  if (z.zug.ort) return { ort: z.zug.ort, richtung: richtungVon(z.zug.spur[z.zug.spur.length - 1]) };
+  if (z.zug.ort) return { ort: z.zug.ort, richtung: richtungVon(z.zug.spur[z.zug.spur.length - 1]), weg: 0 };
   let stueck = z.zug.spur[z.zug.spur.length - 1];
   let w = z.zug.w;
+  let weg = 0;
   let pfeil = /** @type {Weg|null} */ (z.zug.pfeil);
+  // Bis zu 40 % härter bremsen als üblich geht noch (siehe `neuesTempo`); was später kommt, wird ausgelassen.
+  const noetig = Math.max(0, bremsweg(z.zug.v) * 0.7 - 1);
   for (let i = 0; i < 40; i++) {
     const halt = haltVoraus(z, stueck, w);
-    if (halt) return { ort: halt.ort, richtung: richtungVon(stueck) };
+    if (halt && weg + halt.bei - w >= noetig)
+      return { ort: halt.ort, richtung: richtungVon(stueck), weg: weg + halt.bei - w };
+    weg += laenge(stueck) - w;
     const naechstes = folge(stueck, pfeil);
     if (!stueck.includes(">")) pfeil = null;
     stueck = naechstes;
     w = 0;
   }
   return null;
+}
+
+/** Ort und Fahrtrichtung, wo der Zug halten wird oder steht; `null` bei voller Fahrt. @param {Spiel} z */
+export function naechsterHalt(z) {
+  const halt = halteVoraus(z);
+  return halt && { ort: halt.ort, richtung: halt.richtung };
+}
+
+/**
+ * Neues Tempo nach `dt`: Es steigt bis `vmax`, fällt aber so, dass der Zug auf `weg` genau zum Stehen kommt.
+ * @param {number} v @param {number} vmax @param {number} weg Weg bis zum Halt, `Infinity` ohne Halt
+ * @param {number} dt @param {number} anfahren @param {number} bremsen
+ */
+export function neuesTempo(v, vmax, weg, dt, anfahren = ANFAHREN, bremsen = BREMSEN) {
+  // Wäre der Halt mit dem üblichen Bremsen nicht mehr zu schaffen, bremst der Zug so hart, wie es braucht.
+  const noetig = weg > 0 ? (v * v) / (2 * weg) : 0;
+  if (noetig > bremsen) return Math.max(SCHLEICHEN, v - noetig * dt);
+  const grenze = Math.max(SCHLEICHEN, Math.sqrt(2 * bremsen * Math.max(0, weg)));
+  const ziel = Math.min(vmax, grenze);
+  return v < ziel ? Math.min(ziel, v + anfahren * dt) : Math.max(ziel, v - bremsen * dt);
 }
 
 /** Vergisst Stücke, die auch hinter dem längsten Zug liegen. @param {Spiel} z */
@@ -95,13 +132,16 @@ export function fahreWeiter(z, dt) {
     for (const id of zug.wagen) gibZurueck(z, z.wagen[id]);
     zug.ort = null;
   }
-  let schritt = FAHRTEMPO * (1 + 0.25 * z.tempo) * dt;
+  const ziel = halteVoraus(z);
+  zug.v = neuesTempo(zug.v, FAHRTEMPO * (1 + 0.25 * z.tempo), ziel ? ziel.weg : Number.POSITIVE_INFINITY, dt);
+  let schritt = zug.v * dt;
   for (;;) {
     const stueck = zug.spur[zug.spur.length - 1];
-    const halt = zug.fahrt === "stopp" ? haltVoraus(z, stueck, zug.w) : null;
-    if (halt && zug.w + schritt >= halt.bei) {
+    const halt = ziel ? haltVoraus(z, stueck, zug.w) : null;
+    if (halt && halt.ort === ziel?.ort && zug.w + schritt >= halt.bei) {
       zug.w = halt.bei;
       zug.ort = halt.ort;
+      zug.v = 0;
       break;
     }
     const rest = laenge(stueck) - zug.w;

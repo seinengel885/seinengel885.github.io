@@ -42,14 +42,17 @@ test("kuppelt ab und wieder an", async ({ page }) => {
   await expect(wagen(page, "zug")).toHaveText(["Gäste", "Korn"]);
 });
 
-test("sagt, warum das andere Rangiergleis gerade nicht geht", async ({ page }) => {
+test("zeigt nur die Gleise, die hinter dem Zug abzweigen, und danach das Bauen", async ({ page }) => {
+  // Das zweite Rangiergleis zweigt in die andere Richtung ab: Der Zug erreicht es nicht.
+  await expect(page.locator('[data-reihe="gleis1"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Gleis 2,/ })).toHaveCount(0);
   await page.getByRole("button", { name: /^Gleis 1,/ }).click();
-  await expect(page.locator('[data-reihe="gleis1"]')).toBeVisible();
-  await kupplungen(page, "zug").nth(1).click();
-  await expect(page.getByText("zweigt in die andere Richtung ab")).toBeVisible();
+  await expect(page.locator('[data-reihe="bau"]')).toBeVisible();
+  await page.getByRole("button", { name: "Neues Gleis, weiterschalten" }).click();
+  await expect(page.locator('[data-reihe="gleis0"]')).toBeVisible();
 });
 
-test("baut ein Gleis in der gewählten Richtung und behält es nach dem Neuladen", async ({ page }) => {
+test("baut ein Gleis in der Richtung des Zuges und behält es nach dem Neuladen", async ({ page }) => {
   const z = neuesSpiel();
   z.flaute = true;
   z.warten = [];
@@ -62,17 +65,17 @@ test("baut ein Gleis in der gewählten Richtung und behält es nach dem Neuladen
   }, JSON.stringify(z));
   await page.reload();
   await page.getByRole("button", { name: /^Gleis 1,/ }).click();
-  await page.getByRole("button", { name: /^Gleis 2,/ }).click();
-  await page.getByRole("button", { name: /^Gleis für Fahrt nach unten bauen für 300 Euro/ }).click();
+  await page.getByRole("button", { name: /^Gleis für Fahrt nach \w+ bauen für 300 Euro/ }).click();
   await expect(page.locator("#eb-geld")).toHaveText("700 €");
-  await expect(page.getByRole("button", { name: /^Gleis 3, 3 von 5/ })).toBeVisible();
-  // Das neue Gleis zweigt in Fahrtrichtung ab: Der ganze Zug passt darauf.
+  // Ein neues Gleis fasst einen Wagen; ein zweiter Platz kostet 100 €.
+  await expect(page.getByRole("button", { name: /^Gleis 2, 1 von 5/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Stellplatz dazukaufen für 100 Euro/ }).click();
+  await expect(page.locator("#eb-geld")).toHaveText("600 €");
   await kupplungen(page, "zug").first().click();
   await expect(page.locator('[data-reihe="gleis2"] .eb-wagen b')).toHaveText(["Gäste", "Korn"]);
   await page.waitForTimeout(2500);
   await page.reload();
   await page.getByRole("button", { name: /^Gleis 1,/ }).click();
-  await page.getByRole("button", { name: /^Gleis 2,/ }).click();
   await expect(page.locator('[data-reihe="gleis2"] .eb-wagen b')).toHaveText(["Gäste", "Korn"]);
 });
 
@@ -105,8 +108,24 @@ test("nimmt einen Tipp an, während ein Wagen lädt", async ({ page }) => {
   z.warten = [{ von: "stadt", nach: "dorf", ware: "H" }];
   await page.addInitScript((stand) => localStorage.setItem("kleinbahn-v1", stand), JSON.stringify(z));
   await page.reload();
-  await expect(page.locator('[data-reihe="zug"] .eb-wagen small').nth(1)).toHaveText(/Dorf \d0%/);
+  await expect(page.locator('[data-reihe="zug"] .eb-wagen small').nth(1)).toHaveText("Dorf");
+  // Der Balken steht nur, solange der Wagen lädt.
+  await expect(page.locator('[data-reihe="zug"] .eb-wagen--aktiv')).toHaveCount(1);
   // Langer Druck: Der Ladestand springt währenddessen weiter.
   await kupplungen(page, "zug").nth(1).click({ delay: 1600 });
   await expect(wagen(page, "zug")).toHaveText(["Gäste"]);
+});
+
+test("setzt das Spiel nach Rückfrage zurück", async ({ page }) => {
+  await page.getByRole("button", { name: "Neu beginnen" }).click();
+  await page.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const z = neuesSpiel();
+  z.geld = 777;
+  await page.addInitScript((stand) => localStorage.setItem("kleinbahn-v1", stand), JSON.stringify(z));
+  await page.reload();
+  await expect(page.locator("#eb-geld")).toHaveText("777 €");
+  await page.getByRole("button", { name: "Neu beginnen" }).click();
+  await page.getByRole("button", { name: "Alles löschen und neu beginnen" }).click();
+  await expect(page.locator("#eb-geld")).toHaveText("0 €");
 });

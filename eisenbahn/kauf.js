@@ -1,6 +1,8 @@
 /* Was sich mit dem verdienten Geld freischalten lässt. Neue Wagen werden auf den Rangierbahnhof geliefert. */
+
+import { groesse } from "./fracht.js";
 import { neuerWagen } from "./logik.js";
-import { gleiseAm, grundPlaetze, MAX_KRAFT, maxJeRichtung, maxPlaetze, offen, plaetze, WAREN } from "./welt.js";
+import { gleiseAm, MAX_KRAFT, maxJeRichtung, maxPlaetze, ORTE, offen, plaetze, WAREN } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 /** @typedef {import("./welt.js").Ware} Ware */
@@ -28,6 +30,10 @@ const WAGENPREISE = {
   C: { wagen: "Kohlewagen", preis: 250 },
 };
 
+/** Größte Ausbaustufe eines Ortes; der Preis steigt von Stufe zu Stufe, mehr Nachfrage und Lager sind der Lohn. */
+const MAX_GROESSE = 4;
+const ORT_PREISE = [500, 1200, 2500];
+
 /** @param {Spiel} z */
 function sortiment(z) {
   const platz = freiesGleis(z) !== undefined;
@@ -46,7 +52,7 @@ function sortiment(z) {
       name: "Schnellere Lok",
       preis: 250 * (z.tempo + 1),
       da: true,
-      zeigen: z.tempo < 2,
+      zeigen: z.tempo < 4,
       kauf: () => void z.tempo++,
     },
     {
@@ -69,7 +75,18 @@ function sortiment(z) {
     zeigen: t !== "C" || z.zeche,
     kauf: () => liefere(z, t),
   }));
-  return [...ausbau, ...wagen].filter((a) => a.zeigen).map((a) => ({ ...a, grund: a.da ? "" : voll }));
+  const orte = ORTE.filter((o) => o.id !== "rangier" && offen(z, o.id) && groesse(z, o.id) < MAX_GROESSE).map((o) => ({
+    id: `ausbau:${o.id}`,
+    name: `${o.name} ausbauen (Stufe ${groesse(z, o.id) + 1})`,
+    preis: ORT_PREISE[groesse(z, o.id) - 1],
+    da: true,
+    zeigen: true,
+    kauf: () => {
+      z.ausbau ??= {};
+      z.ausbau[o.id] = (z.ausbau[o.id] ?? 0) + 1;
+    },
+  }));
+  return [...ausbau, ...wagen, ...orte].filter((a) => a.zeigen).map((a) => ({ ...a, grund: a.da ? "" : voll }));
 }
 
 /** @param {Spiel} z @returns {Angebot[]} */
@@ -99,7 +116,8 @@ export function kaufe(z, id) {
 export function platzAngebot(z, ort, gleis) {
   const hat = plaetze(z, ort, gleis);
   if (hat >= maxPlaetze(ort)) return null;
-  const preis = 150 * (hat - grundPlaetze(ort) + 1);
+  // Der zweite Platz ist günstig, jeder weitere kostet mehr.
+  const preis = 100 * hat;
   // Beim Rangieren darf der Prellbock nicht wandern.
   return { preis, moeglich: z.geld >= preis && !z.zug.manoever };
 }
@@ -119,7 +137,7 @@ export function kaufePlatz(z, ort, gleis) {
  * @param {Spiel} z @param {string} ort @param {"+"|"-"} richtung
  */
 export function gleisAngebot(z, ort, richtung) {
-  if (!offen(z, ort) || gleiseAm(z, ort).filter((g) => g.richtung === richtung).length >= maxJeRichtung(ort))
+  if (!offen(z, ort) || gleiseAm(z, ort).filter((g) => g.richtung === richtung).length >= maxJeRichtung(ort, richtung))
     return null;
   const preis = 300 * ((z.gebaut?.[ort]?.length ?? 0) + 1);
   // Während des Rangierens wird nicht gebaut.

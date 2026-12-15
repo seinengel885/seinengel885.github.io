@@ -67,7 +67,7 @@ describe("Abkuppeln und Ankuppeln", () => {
     const z = still();
     z.kraft = 2;
     expect(ankoppeln(z, 0, 1)).toBe(false);
-    z.stufe = -2;
+    z.mehr = {};
     expect(abkoppeln(z, 0, 0)).toBe(false);
   });
 
@@ -173,22 +173,26 @@ describe("Fracht", () => {
     expect(entfernung("stadt", "dorf")).toBeGreaterThan(entfernung("stadt", "saege"));
   });
 
-  it("hat am Sägewerk Fahrgäste in beide Richtungen, seltener als bisher", () => {
-    const saege = STRECKEN.filter((s) => s.ware === "P" && [s.von, s.nach].includes("saege"));
-    expect(saege.map((s) => [s.von, s.nach, s.takt])).toEqual([
-      ["saege", "stadt", 60],
-      ["stadt", "saege", 60],
-    ]);
+  it("hat am Sägewerk und an der Zeche Fahrgäste in beide Richtungen, höchstens einen wartend", () => {
+    for (const ort of ["saege", "zeche"]) {
+      const p = STRECKEN.filter((s) => s.ware === "P" && [s.von, s.nach].includes(ort));
+      expect(p.map((s) => [s.von, s.nach].sort().join())).toEqual(Array(2).fill([ort, "stadt"].sort().join()));
+      expect(p.every((s) => s.max === 1 && s.klein)).toBe(true);
+    }
   });
 
-  it("erzeugt mit der Zeit Nachfrage, je Strecke höchstens vier", () => {
+  it("erzeugt mit der Zeit Nachfrage, je Strecke nur bis zum Lager des Ortes", () => {
     const z = neuesSpiel();
     z.zug.wagen = [];
     z.gleise["rangier:0"] = [];
     z.warten = [];
     lauf(z, 600);
     const forst = z.warten.filter((f) => f.von === "forst");
-    expect(forst).toHaveLength(4);
+    expect(forst).toHaveLength(2);
+    expect(z.warten.filter((f) => f.von === "saege")).toHaveLength(1);
+    z.ausbau = { forst: 2 };
+    lauf(z, 1200);
+    expect(z.warten.filter((f) => f.von === "forst")).toHaveLength(4);
     expect(z.warten.some((f) => f.ware === "C")).toBe(false);
   });
 });
@@ -227,7 +231,7 @@ describe("Ausbau während des Rangierens", () => {
   it("fährt nach dem Gleisausbau trotzdem genau an den Prellbock", () => {
     const z = leer();
     abkoppeln(z, 0, 0);
-    z.stufe = 1;
+    z.mehr = { "rangier:0": 3 };
     while (!z.zug.manoever?.zurueck) tick(z, 0.05);
     expect(z.zug.u).toBe(prellbock(z, "rangier") + 2 * WAGEN_LAENGE);
   });

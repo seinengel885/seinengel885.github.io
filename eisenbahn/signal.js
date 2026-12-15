@@ -1,4 +1,4 @@
-/* Formsignale an beiden Bahnsteigenden, eines je Richtung: Arm waagrecht heißt Halt, Arm schräg nach oben Fahrt. */
+/* Formsignale an den Bahnsteigenden, eines je Richtung, gleich vor der haltenden Lok: Arm waagrecht heißt Halt, Arm schräg nach oben Fahrt. */
 
 import { naechsterHalt } from "./fahren.js";
 import { LAND } from "./farben.js";
@@ -56,9 +56,11 @@ const verlauf = (l, bis = Number.POSITIVE_INFINITY) => {
   return Array.from({ length: Math.floor(ende / 4) + 1 }, (_, i) => auf(l, i * 4));
 };
 
-/** Versatz längs zum Haltepunkt und quer zum Gleis, den ein Signal nehmen darf. */
-const WEGE = [-6, 4, 14, 24, 34, -16, -26, 44, 54, -36, -46, 64, 74, -56, -66];
-const QUER = [13, 11, 17, 21, 25];
+/** Versatz längs zum Haltepunkt und quer zum Gleis, den ein Signal nehmen darf: nie hinter der Lok. */
+const WEGE = [14, 20, 26, 32, 38, 44, 50, 56, 64, 72, 82, 92];
+const QUER = [13, 11, 17, 21, 25, 30, 35];
+/** Hier steht das Signal am liebsten: gleich hinter dem Ende des Bahnsteigs. */
+const WUNSCH = 14;
 
 /** @type {Map<string, { x: number, y: number, arm: number }>} */
 const orte = new Map();
@@ -80,10 +82,13 @@ export function standort(ort, richtung, z) {
   };
   // Zuerst die Stellen nah am Wunschplatz; längs zählt weniger als quer weg vom Gleis.
   const frei = WEGE.flatMap((weg) => QUER.map((quer) => ({ weg, quer })))
-    .sort((a, b) => Math.abs(a.weg + 6) + 2 * Math.abs(a.quer - 13) - Math.abs(b.weg + 6) - 2 * Math.abs(b.quer - 13))
+    .sort(
+      (a, b) =>
+        Math.abs(a.weg - WUNSCH) + 2 * Math.abs(a.quer - 13) - Math.abs(b.weg - WUNSCH) - 2 * Math.abs(b.quer - 13),
+    )
     .map(({ weg, quer }) => bei(weg, quer))
     .find((o) => gleise.every((g) => [2, 8, 14].every((h) => Math.hypot(g.x - o.x, g.y - (o.y - h)) > 8)));
-  s = frei ?? bei(-6, 13);
+  s = frei ?? bei(WUNSCH, 13);
   orte.set(name, s);
   return s;
 }

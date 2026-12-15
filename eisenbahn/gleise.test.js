@@ -81,9 +81,15 @@ describe("Gleis bauen", () => {
 
   it("geht nicht an der Zeche, solange sie nicht angeschlossen ist", () => {
     const z = reich();
-    expect(gleisAngebot(z, "zeche", "-")).toBeNull();
+    expect(gleisAngebot(z, "zeche", "+")).toBeNull();
     z.zeche = true;
-    expect(gleisAngebot(z, "zeche", "-")?.preis).toBe(300);
+    expect(gleisAngebot(z, "zeche", "+")?.preis).toBe(300);
+  });
+
+  it("gibt es an der Zeche nur für die Fahrt nach Osten: Die Kante ist zu kurz für ein zweites Fächer", () => {
+    const z = reich();
+    z.zeche = true;
+    expect(gleisAngebot(z, "zeche", "-")).toBeNull();
   });
 });
 
@@ -92,6 +98,9 @@ describe("Gebautes Gleis", () => {
     const z = reich();
     kaufeGleis(z, "rangier", "+");
     expect(richtungPasst(z, 2)).toBe(true);
+    // Ein neues Gleis fasst nur einen Wagen.
+    expect(abkoppeln(z, 0, 2)).toBe(false);
+    kaufePlatz(z, "rangier", 2);
     expect(abkoppeln(z, 0, 2)).toBe(true);
     fertig(z);
     expect(typen(z, z.gleise["rangier:2"])).toBe("KP");
@@ -104,9 +113,9 @@ describe("Gebautes Gleis", () => {
   it("lässt sich verlängern wie die anderen", () => {
     const z = reich();
     kaufeGleis(z, "stadt", "+");
-    expect(plaetze(z, "stadt", 1)).toBe(2);
+    expect(plaetze(z, "stadt", 1)).toBe(1);
     expect(kaufePlatz(z, "stadt", 1)).toBe(true);
-    expect(plaetze(z, "stadt", 1)).toBe(3);
+    expect(plaetze(z, "stadt", 1)).toBe(2);
   });
 
   it("nimmt gelieferte Wagen an, wenn die alten Rangiergleise voll sind", () => {

@@ -16,15 +16,17 @@
 .eb-kopf {
   display: flex;
   align-items: center;
-  gap: var(--abst-2);
+  gap: var(--abst-1);
 }
 .eb-kopf .eb-flach {
   min-height: calc(var(--tipp) * 0.75);
   height: calc(var(--tipp) * 0.75);
   padding-block: 0;
+  padding-inline: var(--abst-3);
 }
 .eb-geld {
   flex: 1;
+  white-space: nowrap;
   font-size: var(--gr-l);
   font-variant-numeric: tabular-nums;
 }
@@ -48,10 +50,15 @@
 .eb-brett canvas {
   display: block;
 }
-.eb-reihe--falsch > :not(.eb-marke, .eb-mehr) {
-  opacity: 0.55;
-}
 .eb-leiste {
+  /* Feste Plätze: Wagen und Kupplung haben immer dieselbe Breite, sechs Plätze samt Lok füllen die Reihe genau. */
+  --eb-lok: calc(var(--abst-6) + var(--abst-1));
+  --eb-platz: min(
+    calc(var(--abst-6) + var(--abst-5)),
+    calc((100vw - 2 * var(--abst-2) - 2 * var(--abst-1) - var(--eb-lok)) / 6)
+  );
+  --eb-kupplung: var(--abst-4);
+  --eb-wagen: calc(var(--eb-platz) - var(--eb-kupplung));
   display: flex;
   flex-direction: column;
   gap: var(--abst-1);
@@ -79,7 +86,7 @@
 .eb-lok,
 .eb-marke {
   flex: none;
-  width: var(--abst-6);
+  width: var(--eb-lok);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -100,7 +107,7 @@
 .eb-marke small {
   font-weight: 400;
 }
-/* Ende des Gleises: Prellbock, dahinter der Kauf eines weiteren Platzes. */
+/* Ende des Gleises: der Prellbock. */
 .eb-prellbock {
   flex: none;
   width: var(--abst-1);
@@ -113,7 +120,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: var(--tipp);
+  width: var(--eb-wagen);
   margin: var(--abst-1) 0;
   padding: 0;
   border: 1px dashed var(--akzent);
@@ -128,23 +135,18 @@
   border-color: var(--linie);
   color: var(--leise);
 }
-.eb-reihe--gleis .eb-kupplung,
-.eb-reihe--gleis .eb-fuge {
-  width: calc(var(--abst-5) * 0.8);
-}
-.eb-reihe--gleis .eb-frei {
-  margin-right: calc(var(--abst-5) * 0.8);
-}
-/* Schiebt das Abstellgleis an den rechten Rand. */
+/* Rechts vom Gleis: Platz für den Prellbock. Die Kupplung ist schmal, ihre Tippfläche reicht über die Nachbarn. */
 .eb-rest {
   margin-left: auto;
 }
 .eb-kupplung,
 .eb-fuge {
   flex: none;
-  width: var(--abst-5);
+  width: var(--eb-kupplung);
 }
 .eb-kupplung {
+  position: relative;
+  z-index: 1;
   padding: 0;
   border: 0;
   background: transparent;
@@ -152,14 +154,19 @@
   font-size: var(--gr-l);
   cursor: pointer;
 }
+.eb-kupplung::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(var(--abst-2) * -1);
+}
 .eb-kupplung--nein {
   color: var(--linie);
 }
 .eb-wagen,
-.eb-frei {
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: calc(var(--tipp) * 1.4);
+.eb-frei,
+.eb-gesperrt {
+  flex: none;
+  width: var(--eb-wagen);
   margin: var(--abst-1) 0;
   border-radius: var(--rad-s);
 }
@@ -171,7 +178,7 @@
   overflow: hidden;
   white-space: nowrap;
   line-height: 1.15;
-  font-size: calc(var(--gr-s) * 0.85);
+  font-size: calc(var(--gr-s) * 0.8);
   background: var(--eb-farbe);
   color: var(--eb-schrift);
   border: var(--haken-rand) solid var(--eb-rand);
@@ -180,7 +187,7 @@
   margin-block: 1px;
   padding: 0 0 var(--abst-2);
 }
-.eb-wagen--teil::after {
+.eb-wagen--aktiv::after {
   content: "";
   position: absolute;
   left: 0;
@@ -192,7 +199,16 @@
 }
 .eb-frei {
   border: 1px dashed var(--linie);
-  margin-right: var(--abst-5);
+}
+/* Noch nicht freigeschaltet: Der Platz ist von Anfang an sichtbar, aber schraffiert. */
+.eb-gesperrt {
+  border: 1px solid var(--linie);
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 var(--abst-1),
+    var(--linie) var(--abst-1) calc(var(--abst-1) + var(--streifen))
+  );
+  opacity: 0.5;
 }
 .eb-angebote {
   display: flex;
