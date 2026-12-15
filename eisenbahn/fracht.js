@@ -25,7 +25,8 @@ export function neueNachfrage(z, dt) {
     z.takt[i] -= dt;
     if (z.takt[i] > 0) return;
     // Je Ausbaustufe des Herkunftsorts ein gutes Drittel mehr Nachfrage.
-    z.takt[i] += strecke.takt / (1 + 0.35 * (groesse(z, strecke.von) - 1));
+    // Jede Strecke läuft für sich; der Abstand schwankt, damit die Ladungen nicht im Gleichtakt erscheinen.
+    z.takt[i] += (strecke.takt / (1 + 0.35 * (groesse(z, strecke.von) - 1))) * (0.7 + 0.6 * Math.random());
     const { von, nach, ware } = strecke;
     const liegen = z.warten.filter((f) => f.von === von && f.nach === nach && f.ware === ware);
     if (liegen.length < lager(z, strecke)) z.warten.push({ von, nach, ware });

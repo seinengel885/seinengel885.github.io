@@ -1,5 +1,5 @@
 /* Zeichnet das Spielfeld: Wiese, Gleise, Orte und Fahrzeuge. */
-import { LAND, WARENFARBE } from "./farben.js";
+import { LAND, wagenFarbe } from "./farben.js";
 import { arbeitet } from "./fracht.js";
 import { BREITE, fahrzeug, HOEHE, lageHinten, punktAuf, richtungsPfeil } from "./geometrie.js";
 import { gleisAngebot } from "./kauf.js";
@@ -146,10 +146,10 @@ function mitLage(c, p, malen) {
 /** @param {Stift} c @param {Spiel} z @param {number} id @param {Punkt} p @param {string|null} ort Ort, an dem er (be)laden wird */
 function wagen(c, z, id, p, ort) {
   const w = z.wagen[id];
-  const farbe = WARENFARBE[w.typ];
+  const { fuell, rand } = wagenFarbe(w);
   mitLage(c, p, () => {
-    c.fillStyle = w.ladung ? farbe.voll : farbe.leer;
-    c.strokeStyle = farbe.voll;
+    c.fillStyle = fuell;
+    c.strokeStyle = rand;
     c.lineWidth = 2;
     c.beginPath();
     c.roundRect(-6.5, -5.5, 13, 11, 2.5);

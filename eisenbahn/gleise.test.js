@@ -49,12 +49,12 @@ describe("Gleise eines Orts", () => {
 });
 
 describe("Gleis bauen", () => {
-  it("kostet je Ort jedes Mal 300 € mehr", () => {
+  it("kostet immer 300 €", () => {
     const z = reich();
     expect(gleisAngebot(z, "stadt", "-")?.preis).toBe(300);
     kaufeGleis(z, "stadt", "-");
     expect(z.geld).toBe(9700);
-    expect(gleisAngebot(z, "stadt", "-")?.preis).toBe(600);
+    expect(gleisAngebot(z, "stadt", "-")?.preis).toBe(300);
     expect(gleisAngebot(z, "dorf", "-")?.preis).toBe(300);
   });
 
@@ -75,6 +75,7 @@ describe("Gleis bauen", () => {
     z.geld = 299;
     expect(kaufeGleis(z, "stadt", "-")).toBe(false);
     z.geld = 1000;
+    z.mehr = { "rangier:0": 2 };
     abkoppeln(z, 1, 0);
     expect(kaufeGleis(z, "stadt", "-")).toBe(false);
     expect(z.geld).toBe(1000);

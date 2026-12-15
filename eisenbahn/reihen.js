@@ -2,7 +2,7 @@
    Die Kupplung vor einem Wagen trennt bzw. holt alles von diesem Wagen bis zum Ende der Reihe. */
 import { h } from "../shared/js/dom.js";
 import { toast } from "../shared/js/toast.js";
-import { WARENFARBE } from "./farben.js";
+import { wagenFarbe } from "./farben.js";
 import { arbeitet } from "./fracht.js";
 import { richtungsPfeil } from "./geometrie.js";
 import { gleisAngebot, kaufeGleis, kaufePlatz, platzAngebot } from "./kauf.js";
@@ -31,13 +31,12 @@ function zielText(w) {
 export function zeigeStand(el, w) {
   const anteil = w.ladung?.anteil ?? 0;
   const teil = !!w.ladung && anteil < 1;
-  const farbe = WARENFARBE[w.typ];
-  const voll = !!w.ladung && !teil;
+  const farbe = wagenFarbe(w);
   el.classList.toggle("eb-wagen--teil", teil);
   el.classList.toggle("eb-wagen--aktiv", !!el.dataset.ort && arbeitet(w, el.dataset.ort));
-  el.style.setProperty("--eb-farbe", voll ? farbe.voll : farbe.leer);
-  el.style.setProperty("--eb-rand", farbe.voll);
-  el.style.setProperty("--eb-schrift", voll ? farbe.schrift : "#222");
+  el.style.setProperty("--eb-farbe", farbe.fuell);
+  el.style.setProperty("--eb-rand", farbe.rand);
+  el.style.setProperty("--eb-schrift", farbe.schrift);
   el.style.setProperty("--eb-anteil", `${Math.round(anteil * 100)}%`);
   const klein = /** @type {HTMLElement} */ (el.querySelector("small"));
   const text = zielText(w);

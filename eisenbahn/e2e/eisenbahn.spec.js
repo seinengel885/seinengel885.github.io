@@ -12,8 +12,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("passt ohne Scrollen auf den Bildschirm, nichts ragt heraus", async ({ page }) => {
-  // Schere nur dort, wo abgekuppelt werden kann: Drei Plätze, zwei liegen schon auf dem Gleis.
-  await expect(kupplungen(page, "zug")).toHaveCount(1);
+  // Schere nur dort, wo abgekuppelt werden kann: Das Startgleis hat zwei Plätze, beide sind belegt.
+  await expect(kupplungen(page, "zug")).toHaveCount(0);
   const masse = await page.evaluate(() => {
     const breite = document.documentElement.clientWidth;
     const reihen = [...document.querySelectorAll(".eb-reihe")];
@@ -31,6 +31,16 @@ test("passt ohne Scrollen auf den Bildschirm, nichts ragt heraus", async ({ page
 });
 
 test("kuppelt ab und wieder an", async ({ page }) => {
+  // Ein dritter Platz am Startgleis, damit ein Wagen abgekuppelt werden kann.
+  const z = neuesSpiel();
+  z.flaute = true;
+  z.mehr = { "rangier:0": 2 };
+  await page.addInitScript((stand) => {
+    if (sessionStorage.getItem("gesetzt")) return;
+    sessionStorage.setItem("gesetzt", "1");
+    localStorage.setItem("kleinbahn-v1", stand);
+  }, JSON.stringify(z));
+  await page.reload();
   await kupplungen(page, "zug").first().click();
   await expect(wagen(page, "zug")).toHaveText(["Gäste"]);
   await expect(wagen(page, "gleis1")).toHaveCount(0);

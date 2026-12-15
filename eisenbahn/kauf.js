@@ -116,8 +116,8 @@ export function kaufe(z, id) {
 export function platzAngebot(z, ort, gleis) {
   const hat = plaetze(z, ort, gleis);
   if (hat >= MAX_KRAFT) return null;
-  // Der zweite Platz ist günstig, jeder weitere kostet mehr.
-  const preis = 100 * hat;
+  // Jede Verlängerung kostet gleich viel.
+  const preis = 100;
   // Beim Rangieren darf der Prellbock nicht wandern.
   return { preis, moeglich: z.geld >= preis && !z.zug.manoever };
 }
@@ -139,7 +139,8 @@ export function kaufePlatz(z, ort, gleis) {
 export function gleisAngebot(z, ort, richtung) {
   if (!offen(z, ort) || gleiseAm(z, ort).filter((g) => g.richtung === richtung).length >= maxJeRichtung(ort))
     return null;
-  const preis = 300 * ((z.gebaut?.[ort]?.length ?? 0) + 1);
+  // Jedes Gleis braucht Weiche und Prellbock, darum kostet es immer gleich viel.
+  const preis = 300;
   // Während des Rangierens wird nicht gebaut.
   return { preis, moeglich: z.geld >= preis && !z.zug.manoever };
 }

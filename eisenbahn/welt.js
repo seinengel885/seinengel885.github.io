@@ -125,15 +125,15 @@ export const WAREN = {
  * nach der Reihenfolge.
  */
 export const STRECKEN = /** @type {(Fracht & { takt: number, max: number, klein?: boolean })[]} */ ([
-  { von: "stadt", nach: "dorf", ware: "P", takt: 80, max: 2 },
-  { von: "dorf", nach: "stadt", ware: "P", takt: 88, max: 2 },
-  { von: "saege", nach: "stadt", ware: "P", takt: 180, max: 1, klein: true },
+  { von: "stadt", nach: "dorf", ware: "P", takt: 45, max: 3 },
+  { von: "dorf", nach: "stadt", ware: "P", takt: 90, max: 2 },
+  { von: "saege", nach: "stadt", ware: "P", takt: 240, max: 1, klein: true },
   { von: "dorf", nach: "stadt", ware: "K", takt: 120, max: 2 },
-  { von: "forst", nach: "saege", ware: "H", takt: 130, max: 2 },
+  { von: "forst", nach: "saege", ware: "H", takt: 160, max: 2 },
   { von: "zeche", nach: "saege", ware: "C", takt: 180, max: 2 },
   { von: "zeche", nach: "stadt", ware: "C", takt: 220, max: 2 },
-  { von: "stadt", nach: "saege", ware: "P", takt: 180, max: 1, klein: true },
-  { von: "stadt", nach: "zeche", ware: "P", takt: 200, max: 1, klein: true },
+  { von: "stadt", nach: "saege", ware: "P", takt: 100, max: 1, klein: true },
+  { von: "stadt", nach: "zeche", ware: "P", takt: 120, max: 1, klein: true },
   { von: "zeche", nach: "stadt", ware: "P", takt: 200, max: 1, klein: true },
 ]);
 

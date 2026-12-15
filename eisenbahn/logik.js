@@ -50,15 +50,16 @@ export function neuesSpiel() {
       { von: "dorf", nach: "stadt", ware: "K" },
       { von: "forst", nach: "saege", ware: "H" },
     ],
-    takt: STRECKEN.map((s) => s.takt),
+    // Jede Strecke beginnt zu eigener Zeit, damit nicht überall gleichzeitig Fracht erscheint.
+    takt: STRECKEN.map((s) => s.takt * (0.3 + 0.7 * Math.random())),
     geliefert: {},
     zeit: 0,
     geld: 0,
     kraft: 3,
     tempo: 0,
     stand: STAND,
-    // Der erste Rangiergleis-Platz fasst drei Wagen, alle weiteren Gleise anfangs einen.
-    mehr: { "rangier:0": 2 },
+    // Der erste Rangiergleis-Platz fasst zwei Wagen, alle weiteren Gleise anfangs einen.
+    mehr: { "rangier:0": 1 },
     ausbau: {},
     zeche: false,
   };

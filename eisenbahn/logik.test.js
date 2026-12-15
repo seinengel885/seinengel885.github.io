@@ -203,6 +203,7 @@ describe("Kaufen", () => {
   it("liefert neue Wagen auf den Rangierbahnhof", () => {
     const z = still();
     z.geld = 1000;
+    z.mehr = { "rangier:0": 2 };
     expect(kaufe(z, "wagenP")).toBe(true);
     expect(z.geld).toBe(850);
     expect(typen(z, z.gleise["rangier:0"])).toBe("HPP");
@@ -211,6 +212,7 @@ describe("Kaufen", () => {
   it("schließt die Zeche samt erstem Kohlewagen an", () => {
     const z = still();
     z.geld = 600;
+    z.mehr = { "rangier:0": 2 };
     expect(angebote(z).find((a) => a.id === "wagenC")).toBeUndefined();
     expect(kaufe(z, "zeche")).toBe(true);
     expect(z.zeche).toBe(true);
