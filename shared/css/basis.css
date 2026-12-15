@@ -49,5 +49,6 @@ button {
   outline-offset: 1px;
 }
 [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: hidden muss gegen jede Anzeige-Regel gewinnen */
   display: none !important;
 }

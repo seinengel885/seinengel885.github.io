@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { schalte } from "./fahren.js";
 import { lohn } from "./fracht.js";
-import { angebote, kaufe } from "./kauf.js";
+import { angebote, kaufe, kaufeGleis } from "./kauf.js";
 import { abkoppeln, ankoppeln, neuesSpiel, tick } from "./logik.js";
 import { ladeSpiel, speichere, uebernehme } from "./speicher.js";
 import { entfernung, HALT, prellbock, STRECKEN, WAGEN_LAENGE } from "./welt.js";
@@ -24,7 +24,7 @@ function still() {
   return z;
 }
 
-/** Wie `still`, aber mit leerem Gleis: Am Start passt nur Gleis 1 zur Fahrtrichtung. */
+/** Wie `still`, aber mit leerem Gleis am Rangierbahnhof. */
 function leer() {
   const z = still();
   z.gleise["rangier:0"] = [];
@@ -186,6 +186,8 @@ describe("Fracht", () => {
     z.zug.wagen = [];
     z.gleise["rangier:0"] = [];
     z.warten = [];
+    // Nachfrage wächst nur während der Fahrt.
+    schalte(z, "voll");
     lauf(z, 600);
     const forst = z.warten.filter((f) => f.von === "forst");
     expect(forst).toHaveLength(2);
@@ -221,7 +223,8 @@ describe("Kaufen", () => {
     expect(kaufe(z, "kraft")).toBe(false);
     z.geld = 10000;
     z.gleise["rangier:0"] = [1, 2, 3];
-    z.gleise["rangier:1"] = [4, 5, 6];
+    z.mehr = { "rangier:0": 3 };
+    z.gleise["rangier:0"] = [1, 2, 3, 4, 5, 6];
     expect(kaufe(z, "wagenH")).toBe(false);
     expect(z.geld).toBe(10000);
   });
@@ -238,7 +241,8 @@ describe("Ausbau während des Rangierens", () => {
 
   it("liefert nicht auf das Gleis, an dem gerade rangiert wird", () => {
     const z = still();
-    z.geld = 1000;
+    z.geld = 2000;
+    kaufeGleis(z, "rangier", "+");
     ankoppeln(z, 0, 1);
     kaufe(z, "wagenH");
     expect(typen(z, z.gleise["rangier:0"])).toBe("HP");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fahrzeug, lageHinten, punktAuf, stumpf } from "./geometrie.js";
 import { abzweige, BREITE, HOEHE, laenge, PULT, verbinder } from "./netz.js";
-import { bahnsteig, haltAm, MAX_KRAFT, masse, maxJeRichtung, maxPlaetze, ORTE, PLATZ, WAGEN_LAENGE } from "./welt.js";
+import { bahnsteig, haltAm, MAX_KRAFT, masse, maxJeRichtung, ORTE, PLATZ, WAGEN_LAENGE } from "./welt.js";
 
 /** @param {{x: number, y: number}} a @param {{x: number, y: number}} b */
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -16,7 +16,7 @@ const NETZ = RICHTUNGEN.flatMap((k) =>
 /** Alle reservierten Plätze für Stumpfgleise, ob gebaut oder nicht. */
 const PLAETZE = ORTE.flatMap((ort) =>
   /** @type {const} */ (["+", "-"]).flatMap((richtung) =>
-    Array.from({ length: maxJeRichtung(ort.id, richtung) }, (_, nr) => ({
+    Array.from({ length: maxJeRichtung(ort.id) }, (_, nr) => ({
       ort,
       richtung,
       nr,
@@ -26,7 +26,7 @@ const PLAETZE = ORTE.flatMap((ort) =>
 );
 /** Ortsmaße entlang eines voll ausgebauten Stumpfgleises, ab dem ersten Stellplatz. @param {string} ort */
 const tief = (ort) => {
-  const ende = masse(ort).vorlauf + maxPlaetze(ort) * WAGEN_LAENGE;
+  const ende = masse(ort).vorlauf + MAX_KRAFT * WAGEN_LAENGE;
   return Array.from({ length: Math.floor((ende - masse(ort).vorlauf) / 2) + 1 }, (_, i) => -masse(ort).vorlauf - 2 * i);
 };
 
@@ -96,11 +96,15 @@ describe("Orte", () => {
         .filter((u) => u <= -36)
         .map((u) => ({ ...s, ...fahrzeug(s.ort.id, u, s.richtung, s.nr) })),
     );
+    // Ein expect je Paar wäre zu langsam (über eine halbe Million Paare): erst den engsten Abstand suchen.
+    let eng = { name: "", d: Number.POSITIVE_INFINITY };
     for (const [i, a] of punkte.entries()) {
       for (const b of punkte.slice(i + 1)) {
-        if (a.name !== b.name) expect(abstand(a, b), `${a.name}/${b.name}`).toBeGreaterThan(10.5);
+        const d = a.name === b.name ? Number.POSITIVE_INFINITY : abstand(a, b);
+        if (d < eng.d) eng = { name: `${a.name}/${b.name}`, d };
       }
     }
+    expect(eng.d, eng.name).toBeGreaterThan(10.5);
   });
 
   it("halten die Wagen auf den Stumpfgleisen im Abstand, in Gleisrichtung", () => {
@@ -121,11 +125,14 @@ describe("Orte", () => {
 });
 
 describe("Zeche", () => {
-  it("liegt am Arm nach 9 Uhr, ihre Stumpfgleise biegen nach oben ab", () => {
+  it("liegt am Arm nach 9 Uhr, ihre Stumpfgleise zweigen im rechten Winkel zur Strecke ab", () => {
     expect(ORTE.find((o) => o.id === "zeche")?.kante).toBe("W");
-    const ende = fahrzeug("zeche", -84, "+");
-    expect(fahrzeug("zeche", 0, "+").y - ende.y).toBeGreaterThan(40);
-    expect(Math.abs(ende.dy)).toBeGreaterThan(0.9);
+    for (const richtung of /** @type {const} */ (["+", "-"])) {
+      const ende = fahrzeug("zeche", -84, richtung);
+      expect(Math.abs(ende.dy), richtung).toBeGreaterThan(0.9);
+      // Die Strecke liegt waagrecht, die Gleise gehen hoch bzw. runter.
+      expect(Math.abs(ende.y - fahrzeug("zeche", 0, richtung).y), richtung).toBeGreaterThan(40);
+    }
   });
 });
 
@@ -149,7 +156,10 @@ describe("Ortsbild", () => {
   it("liegt im Feld direkt am Bahnsteig, ohne sich mit einem anderen Ort zu überdecken", () => {
     for (const ort of ORTE) {
       const [x, y] = PLATZ[ort.id];
-      const mitte = punktAuf(`${ort.kante}${ort.gleise[0]}`, masse(ort.id).weiche + (masse(ort.id).halt + 30) / 2);
+      const mitte = punktAuf(
+        `${ort.kante}${ort.gleise[0] ?? "+"}`,
+        masse(ort.id).weiche + (masse(ort.id).halt + 30) / 2,
+      );
       expect(abstand({ x, y }, mitte), ort.id).toBeLessThan(70);
       for (const andere of ORTE.filter((o) => o !== ort)) {
         const [ax, ay] = PLATZ[andere.id];

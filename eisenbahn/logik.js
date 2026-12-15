@@ -15,7 +15,7 @@ export const RANGIERTEMPO = 70;
 const RANGIER_ANFAHREN = 70;
 const RANGIER_BREMSEN = 90;
 /** Fassung des Spielstands; ältere Stände setzt `speicher.js` um. */
-export const STAND = 2;
+export const STAND = 3;
 
 /** Legt einen neuen Wagen an und gibt seine Id zurück. @param {Spiel} z @param {Ware} typ */
 export function neuerWagen(z, typ) {
@@ -153,8 +153,12 @@ function schiebe(z, dt) {
 
 /** @param {Spiel} z @param {number} dt Sekunden */
 export function tick(z, dt) {
-  z.zeit += dt;
-  neueNachfrage(z, dt);
+  // Nur während der Fahrt läuft die Zeit und wächst die Nachfrage; im Bahnhof gilt das Spiel als angehalten, Be- und
+  // Entladen und Rangieren laufen weiter.
+  if (!z.zug.ort) {
+    z.zeit += dt;
+    neueNachfrage(z, dt);
+  }
   if (z.zug.manoever) schiebe(z, dt);
   else fahreWeiter(z, dt);
   for (const ort of ORTE) {

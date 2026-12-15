@@ -59,7 +59,7 @@ export const ORTE = /** @type {Ort[]} */ ([
     kurz: "Stadt",
     name: "Stadt",
     kante: "NW",
-    gleise: ["+"],
+    gleise: [],
     faecher: { "+": { weiche: 186, seite: 1 }, "-": { weiche: 130, seite: -1 } },
   },
   {
@@ -68,32 +68,35 @@ export const ORTE = /** @type {Ort[]} */ ([
     name: "Forst",
     kante: "SW",
     gleise: ["-"],
-    faecher: { "+": { weiche: 90, seite: -1 }, "-": { weiche: 106, seite: -1 } },
+    faecher: { "+": { weiche: 60, seite: 1, form: 0, radius: 20 }, "-": { weiche: 137, seite: -1 } },
   },
   {
     id: "rangier",
     kurz: "Rangier",
     name: "Rangierbahnhof",
     kante: "N",
-    gleise: ["+", "-"],
-    faecher: { "+": { weiche: 66, seite: -1, form: 24, radius: 52 }, "-": { weiche: 118, seite: 1 } },
+    gleise: ["+"],
+    faecher: {
+      "+": { weiche: 66, seite: 1, form: 0, radius: 20 },
+      "-": { weiche: 118, seite: 1, form: 0, radius: 20 },
+    },
   },
   {
     id: "dorf",
     kurz: "Dorf",
     name: "Dorf",
     kante: "SO",
-    gleise: ["+"],
-    faecher: { "+": { weiche: 82, seite: -1 }, "-": { weiche: 146, seite: -1 } },
+    gleise: [],
+    faecher: { "+": { weiche: 108, seite: -1 }, "-": { weiche: 165, seite: -1 } },
   },
   {
     id: "zeche",
     kurz: "Zeche",
     name: "Zeche",
     kante: "W",
-    gleise: ["+"],
-    // Nach Westen hält der Zug am selben Bahnsteig, hat aber kein Abstellgleis: Die Kante ist zu kurz für zwei Fächer.
-    faecher: { "+": { weiche: 50, seite: -1, form: 24 }, "-": { weiche: 1, seite: 1, form: 24 } },
+    gleise: [],
+    // Die Kante ist kurz: Die Abstellgleise zweigen gleich hinter der Weiche im rechten Winkel ab.
+    faecher: { "+": { weiche: 30, seite: 1, form: 0, radius: 14 }, "-": { weiche: 30, seite: 1, form: 0, radius: 20 } },
   },
   {
     id: "saege",
@@ -101,7 +104,7 @@ export const ORTE = /** @type {Ort[]} */ ([
     name: "Sägewerk",
     kante: "NO",
     gleise: ["+"],
-    faecher: { "+": { weiche: 162, seite: -1 }, "-": { weiche: 106, seite: -1 } },
+    faecher: { "+": { weiche: 162, seite: -1 }, "-": { weiche: 106, seite: -1, form: 40, radius: 36 } },
   },
 ]);
 
@@ -164,7 +167,7 @@ const HALTE = Object.fromEntries(
  */
 export const masse = (ort, richtung) => {
   const o = ORTE[ortNummer(ort)];
-  const r = richtung ?? o.gleise[0];
+  const r = richtung ?? o.gleise[0] ?? "+";
   return { weiche: o.faecher[r].weiche, halt: HALTE[ort][r], vorlauf: UEBERGANG };
 };
 /**
@@ -182,11 +185,11 @@ export const haltAm = (ort, richtung) => ort.faecher[richtung].weiche + HALTE[or
 export function bahnsteig(ort) {
   const nach = haltAm(ort, "+");
   const gegen = laenge(`${ort.kante}+`) - haltAm(ort, "-");
-  return { von: Math.min(gegen, nach - ZUGLAENGE) - 12, bis: nach + 10 };
+  return { von: Math.min(gegen, nach - ZUGLAENGE) - WAGEN_LAENGE / 2, bis: nach + WAGEN_LAENGE / 2 };
 }
 
-/** So viele Stumpfgleise passen je Fahrtrichtung an den Ort. @param {string} ort @param {"+"|"-"} richtung */
-export const maxJeRichtung = (ort, richtung) => (ort === "zeche" && richtung === "-" ? 0 : ort === "rangier" ? 3 : 2);
+/** So viele Stumpfgleise passen je Fahrtrichtung an den Ort. @param {string} ort */
+export const maxJeRichtung = (ort) => (ort === "rangier" ? 3 : 2);
 
 /**
  * Stumpfgleise eines Orts in der Reihenfolge ihrer Nummern (`ort:nr`). `nr` zählt im Fächer der Richtung von der
@@ -209,7 +212,7 @@ export const PLATZ = /** @type {Record<string, [number, number]>} */ ({
   stadt: [86, 98],
   forst: [82, 536],
   rangier: [168, 196],
-  dorf: [300, 382],
+  dorf: [270, 470],
   zeche: [142, 300],
   saege: [322, 130],
 });
@@ -232,10 +235,8 @@ export function entfernung(a, b) {
 
 /** Ein neues Stumpfgleis fasst einen Wagen; verlängern lässt es sich bis `maxPlaetze`. */
 export const GRUND_PLAETZE = 1;
-/** @param {string} ort */
-export const maxPlaetze = (ort) => (ort === "rangier" ? 5 : 4);
+
 /** Stellplätze eines Stumpfgleises. @param {Spiel} z @param {string} ort @param {number} [gleis] */
-export const plaetze = (z, ort, gleis = 0) =>
-  Math.min(maxPlaetze(ort), GRUND_PLAETZE + (z.mehr?.[`${ort}:${gleis}`] ?? 0));
+export const plaetze = (z, ort, gleis = 0) => Math.min(MAX_KRAFT, GRUND_PLAETZE + (z.mehr?.[`${ort}:${gleis}`] ?? 0));
 /** Ortsmaß am Prellbock. @param {Spiel} z @param {string} ort @param {number} [gleis] */
 export const prellbock = (z, ort, gleis = 0) => -(masse(ort).vorlauf + plaetze(z, ort, gleis) * WAGEN_LAENGE);

@@ -151,16 +151,15 @@
   border: 0;
   background: transparent;
   color: var(--akzent);
-  font-size: var(--gr-l);
+  /* Das Zeichen passt in die Fuge, ohne die Wagen zu berühren. */
+  font-size: var(--gr-s);
+  line-height: 1;
   cursor: pointer;
 }
 .eb-kupplung::after {
   content: "";
   position: absolute;
   inset: 0 calc(var(--abst-2) * -1);
-}
-.eb-kupplung--nein {
-  color: var(--linie);
 }
 .eb-wagen,
 .eb-frei,

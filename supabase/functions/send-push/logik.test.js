@@ -63,7 +63,7 @@ describe("verarbeite", () => {
   it("Netzfehler wird markiert, nächste Mitteilung läuft weiter", async () => {
     const d = deps({
       holeFaellige: vi.fn(async () => [mitteilung("m1"), mitteilung("m2")]),
-      sende: vi.fn(async (a, n) => {
+      sende: vi.fn(async (_a, n) => {
         if (n.includes("m1")) throw new Error("Netz weg");
         return { status: 201 };
       }),

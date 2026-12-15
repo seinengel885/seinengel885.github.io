@@ -7,7 +7,7 @@ import { arbeitet } from "./fracht.js";
 import { richtungsPfeil } from "./geometrie.js";
 import { gleisAngebot, kaufeGleis, kaufePlatz, platzAngebot } from "./kauf.js";
 import { abkoppeln, ankoppeln } from "./logik.js";
-import { gleiseAm, MAX_KRAFT, maxPlaetze, ORTE, plaetze, WAREN } from "./welt.js";
+import { gleiseAm, MAX_KRAFT, ORTE, plaetze, WAREN } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 
@@ -62,18 +62,20 @@ function kachel(z, id, ort) {
   return el;
 }
 
-/** @param {string} zeichen @param {string} name @param {boolean} geht @param {string} grund @param {() => void} tun */
-function kupplung(zeichen, name, geht, grund, tun) {
-  const knopf = h(
-    "button",
-    { type: "button", class: geht ? "eb-kupplung" : "eb-kupplung eb-kupplung--nein", "aria-label": name },
-    zeichen,
-  );
-  knopf.addEventListener("click", () => (geht ? tun() : toast(grund)));
+const fuge = () => h("span", { class: "eb-fuge" });
+
+/**
+ * Schere oder Kette zwischen zwei Wagen, nur wo das Kuppeln geht. Sonst steht eine leere Fuge gleicher Breite da:
+ * Die Wagen rücken nie.
+ * @param {string} zeichen @param {string} name @param {boolean} geht @param {() => void} tun
+ */
+function kupplung(zeichen, name, geht, tun) {
+  if (!geht) return fuge();
+  const knopf = h("button", { type: "button", class: "eb-kupplung", "aria-label": name }, zeichen);
+  knopf.addEventListener("click", tun);
   return knopf;
 }
 
-const fuge = () => h("span", { class: "eb-fuge" });
 const frei = () => h("span", { class: "eb-frei" });
 const gesperrt = () => h("span", { class: "eb-gesperrt" });
 
@@ -93,13 +95,10 @@ export function zugReihe(z, gleis, fertig) {
     h("span", { class: "eb-lok" }, "Lok"),
     ...zug.wagen.flatMap((id, i) => {
       const passt = !!ort && gleis !== null && liegen + zug.wagen.length - i <= plaetze(z, ort, gleis);
-      const knopf =
-        ort && gleis !== null
-          ? kupplung(SCHERE, "Ab hier abkuppeln", passt, "Auf dem Gleis ist nicht genug Platz.", () => {
-              abkoppeln(z, i, gleis);
-              fertig();
-            })
-          : fuge();
+      const knopf = kupplung(SCHERE, "Ab hier abkuppeln", passt, () => {
+        abkoppeln(z, i, /** @type {number} */ (gleis));
+        fertig();
+      });
       return [knopf, kachel(z, id, haelt)];
     }),
     ...Array.from({ length: Math.max(0, z.kraft - zug.wagen.length) }, () => [fuge(), frei()]).flat(),
@@ -129,6 +128,7 @@ function marke(name, oben, unten, schalte) {
 export function bauReihe(z, ort, richtung, schalte, gebaut) {
   const angebot = gleisAngebot(z, ort, richtung);
   const pfeil = richtungsPfeil(ort, richtung);
+  const nr = gleiseAm(z, ort).filter((g) => g.richtung === richtung).length + 1;
   const knopf = h(
     "button",
     {
@@ -147,8 +147,8 @@ export function bauReihe(z, ort, richtung, schalte, gebaut) {
   return h(
     "div",
     { class: "eb-reihe eb-reihe--gleis", "data-reihe": "bau" },
-    marke("Neues Gleis, weiterschalten", "+", "Gleis", schalte),
-    h("span", { class: "eb-hinweis" }, "Neues Gleis bauen, Fahrt"),
+    marke(`Gleis ${nr}, noch nicht gebaut, weiterschalten`, `G${nr}`, `0/${MAX_KRAFT}`, schalte),
+    h("span", { class: "eb-hinweis" }, "Noch nicht gebaut. Bauen für Fahrt"),
     knopf,
   );
 }
@@ -161,7 +161,6 @@ export function bauReihe(z, ort, richtung, schalte, gebaut) {
 export function gleisReihe(z, ort, g, schalte, fertig, gekauft) {
   const ids = z.gleise[`${ort}:${g}`];
   const hat = plaetze(z, ort, g);
-  const max = maxPlaetze(ort);
   const angebot = platzAngebot(z, ort, g);
   // Der erste gesperrte Platz ist der Knopf zum Dazukaufen.
   let mehr = gesperrt();
@@ -188,7 +187,7 @@ export function gleisReihe(z, ort, g, schalte, fertig, gekauft) {
     // Während des Rangierens nimmt die Lok nichts an.
     if (z.zug.manoever) return [kachel(z, id, ort), fuge()];
     const passt = z.zug.wagen.length + ids.length - i <= z.kraft;
-    const knopf = kupplung(KUPPELN, "Ab hier ankuppeln", passt, `Die Lok zieht nur ${z.kraft} Wagen.`, () => {
+    const knopf = kupplung(KUPPELN, "Ab hier ankuppeln", passt, () => {
       ankoppeln(z, g, ids.length - i);
       fertig();
     });
@@ -198,10 +197,10 @@ export function gleisReihe(z, ort, g, schalte, fertig, gekauft) {
   return h(
     "div",
     { class: "eb-reihe eb-reihe--gleis", "data-reihe": `gleis${g}` },
-    marke(`Gleis ${nr}, ${hat} von ${max} Plätzen`, `G${nr}`, `${hat}/${max}`, schalte),
+    marke(`Gleis ${nr}, ${hat} von ${MAX_KRAFT} Plätzen`, `G${nr}`, `${hat}/${MAX_KRAFT}`, schalte),
     h("span", { class: "eb-rest" }),
-    ...Array.from({ length: Math.max(0, max - hat - 1) }, () => [gesperrt(), fuge()]).flat(),
-    ...(hat < max ? [mehr, fuge()] : []),
+    ...Array.from({ length: Math.max(0, MAX_KRAFT - hat - 1) }, () => [gesperrt(), fuge()]).flat(),
+    ...(hat < MAX_KRAFT ? [mehr, fuge()] : []),
     ...Array.from({ length: Math.max(0, hat - ids.length) }, () => [frei(), fuge()]).flat(),
     ...wagen.reverse().flat(),
     h("span", { class: "eb-prellbock" }),

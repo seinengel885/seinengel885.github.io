@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tick } from "./logik.js";
+import { STAND, tick } from "./logik.js";
 import { uebernehme } from "./speicher.js";
 import { plaetze } from "./welt.js";
 
@@ -20,7 +20,7 @@ describe("Stand aus dem Ringspiel", () => {
     expect([z.geld, z.kraft, z.tempo, z.zeche]).toEqual([420, 4, 1, true]);
     // Das Rangiergleis behält seine vier Plätze (drei und eine Verlängerung), neue Gleise fassen einen Wagen.
     expect(plaetze(z, "rangier", 0)).toBe(4);
-    expect(z.stand).toBe(2);
+    expect(z.stand).toBe(STAND);
     expect(z.geliefert).toEqual(alt.geliefert);
     expect(z.wagen).toEqual(alt.wagen);
     expect(z.gleise).toEqual(alt.gleise);
@@ -35,7 +35,7 @@ describe("Stand aus dem Ringspiel", () => {
 });
 
 describe("Stand vor Fassung 2", () => {
-  it("behält gebaute Gleise samt Plätzen, löst die der Zeche nach Westen auf und kappt die Nachfrage", () => {
+  it("behält gebaute Gleise samt Plätzen, setzt die Startgleise um und kappt die Nachfrage", () => {
     const alt = JSON.parse(RING_STAND);
     alt.gebaut = { stadt: ["-"], zeche: ["-", "+"] };
     alt.gleise["stadt:1"] = [];
@@ -46,10 +46,10 @@ describe("Stand vor Fassung 2", () => {
     alt.zug.spur = undefined;
     const z = uebernehme(alt);
     expect(plaetze(z, "stadt", 1)).toBe(3);
-    expect(z.gebaut?.zeche).toEqual(["+"]);
-    expect(Object.keys(z.gleise).filter((k) => k.startsWith("zeche"))).toEqual(["zeche:0", "zeche:1"]);
-    // Das übrige Zeche-Gleis behält seine Verlängerung unter der neuen Nummer.
-    expect(plaetze(z, "zeche", 1)).toBe(4);
+    // Die früheren Startgleise stehen vorn in der Liste der gebauten, damit alle Nummern gleich bleiben.
+    expect(z.gebaut).toEqual({ stadt: ["+", "-"], zeche: ["+", "-", "+"], dorf: ["+"], rangier: ["-"] });
+    expect(Object.keys(z.gleise).filter((k) => k.startsWith("zeche"))).toEqual(["zeche:0", "zeche:1", "zeche:2"]);
+    expect(plaetze(z, "zeche", 2)).toBe(4);
     expect(z.warten).toHaveLength(1);
     expect(z.zug.v).toBe(0);
   });

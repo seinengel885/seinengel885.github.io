@@ -5,7 +5,6 @@ import { pushAktivieren, pushStatus, urlB64ZuBytes } from "./push.js";
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  // biome-ignore lint/performance/noDelete: Testumgebung zurücksetzen
   delete (/** @type {any} */ (window).PushManager);
 });
 

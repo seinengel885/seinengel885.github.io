@@ -26,23 +26,24 @@ const typen = (z, ids) => ids.map((id) => z.wagen[id].typ).join("");
 describe("Gleise eines Orts", () => {
   it("sind zu Beginn die vorgegebenen", () => {
     const z = neuesSpiel();
-    expect(gleiseAm(z, "stadt")).toEqual([{ richtung: "+", nr: 0 }]);
-    expect(gleiseAm(z, "rangier")).toEqual([
-      { richtung: "+", nr: 0 },
-      { richtung: "-", nr: 0 },
-    ]);
+    // Nur Rangierbahnhof, Forst und Sägewerk starten mit einem Abstellgleis.
+    expect(gleiseAm(z, "rangier")).toEqual([{ richtung: "+", nr: 0 }]);
+    expect(gleiseAm(z, "forst")).toEqual([{ richtung: "-", nr: 0 }]);
+    expect(gleiseAm(z, "saege")).toEqual([{ richtung: "+", nr: 0 }]);
+    for (const ort of ["stadt", "dorf", "zeche"]) expect(gleiseAm(z, ort), ort).toEqual([]);
   });
 
   it("zählen je Richtung von der Strecke weg; gebaute kommen hinten an", () => {
     const z = reich();
     expect(kaufeGleis(z, "stadt", "-")).toBe(true);
     expect(kaufeGleis(z, "stadt", "+")).toBe(true);
+    expect(kaufeGleis(z, "stadt", "+")).toBe(true);
     expect(gleiseAm(z, "stadt")).toEqual([
-      { richtung: "+", nr: 0 },
       { richtung: "-", nr: 0 },
+      { richtung: "+", nr: 0 },
       { richtung: "+", nr: 1 },
     ]);
-    expect(z.gleise["stadt:1"]).toEqual([]);
+    expect(z.gleise["stadt:0"]).toEqual([]);
     expect(z.gleise["stadt:2"]).toEqual([]);
   });
 });
@@ -86,10 +87,10 @@ describe("Gleis bauen", () => {
     expect(gleisAngebot(z, "zeche", "+")?.preis).toBe(300);
   });
 
-  it("gibt es an der Zeche nur für die Fahrt nach Osten: Die Kante ist zu kurz für ein zweites Fächer", () => {
+  it("gibt es an der Zeche für beide Fahrtrichtungen", () => {
     const z = reich();
     z.zeche = true;
-    expect(gleisAngebot(z, "zeche", "-")).toBeNull();
+    expect(gleisAngebot(z, "zeche", "-")?.preis).toBe(300);
   });
 });
 
@@ -97,15 +98,15 @@ describe("Gebautes Gleis", () => {
   it("nimmt Wagen an und gibt sie wieder her, in seiner Richtung", () => {
     const z = reich();
     kaufeGleis(z, "rangier", "+");
-    expect(richtungPasst(z, 2)).toBe(true);
+    expect(richtungPasst(z, 1)).toBe(true);
     // Ein neues Gleis fasst nur einen Wagen.
-    expect(abkoppeln(z, 0, 2)).toBe(false);
-    kaufePlatz(z, "rangier", 2);
-    expect(abkoppeln(z, 0, 2)).toBe(true);
+    expect(abkoppeln(z, 0, 1)).toBe(false);
+    kaufePlatz(z, "rangier", 1);
+    expect(abkoppeln(z, 0, 1)).toBe(true);
     fertig(z);
-    expect(typen(z, z.gleise["rangier:2"])).toBe("KP");
+    expect(typen(z, z.gleise["rangier:1"])).toBe("KP");
     expect(z.zug.wagen).toEqual([]);
-    expect(ankoppeln(z, 2, 2)).toBe(true);
+    expect(ankoppeln(z, 1, 2)).toBe(true);
     fertig(z);
     expect(typen(z, z.zug.wagen)).toBe("PK");
   });
@@ -121,10 +122,9 @@ describe("Gebautes Gleis", () => {
   it("nimmt gelieferte Wagen an, wenn die alten Rangiergleise voll sind", () => {
     const z = reich();
     z.gleise["rangier:0"] = [1, 2, 3];
-    z.gleise["rangier:1"] = [4, 1, 2];
     kaufeGleis(z, "rangier", "-");
     expect(kaufe(z, "wagenH")).toBe(true);
-    expect(typen(z, z.gleise["rangier:2"])).toBe("H");
+    expect(typen(z, z.gleise["rangier:1"])).toBe("H");
   });
 
   it("bleibt über das Speichern erhalten", () => {

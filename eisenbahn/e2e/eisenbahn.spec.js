@@ -12,7 +12,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("passt ohne Scrollen auf den Bildschirm, nichts ragt heraus", async ({ page }) => {
-  await expect(kupplungen(page, "zug")).toHaveCount(2);
+  // Schere nur dort, wo abgekuppelt werden kann: Drei Plätze, zwei liegen schon auf dem Gleis.
+  await expect(kupplungen(page, "zug")).toHaveCount(1);
   const masse = await page.evaluate(() => {
     const breite = document.documentElement.clientWidth;
     const reihen = [...document.querySelectorAll(".eb-reihe")];
@@ -30,7 +31,7 @@ test("passt ohne Scrollen auf den Bildschirm, nichts ragt heraus", async ({ page
 });
 
 test("kuppelt ab und wieder an", async ({ page }) => {
-  await kupplungen(page, "zug").nth(1).click();
+  await kupplungen(page, "zug").first().click();
   await expect(wagen(page, "zug")).toHaveText(["Gäste"]);
   await expect(wagen(page, "gleis1")).toHaveCount(0);
   // Der Prellbock ist rechts: Das Gleis füllt sich von rechts nach links.
@@ -43,12 +44,13 @@ test("kuppelt ab und wieder an", async ({ page }) => {
 });
 
 test("zeigt nur die Gleise, die hinter dem Zug abzweigen, und danach das Bauen", async ({ page }) => {
-  // Das zweite Rangiergleis zweigt in die andere Richtung ab: Der Zug erreicht es nicht.
+  // Am Start gibt es nur ein Gleis; danach kommt die Zeile zum Bauen mit dem nächsten Gleis (G2, 0 von 6).
   await expect(page.locator('[data-reihe="gleis1"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Gleis 2,/ })).toHaveCount(0);
   await page.getByRole("button", { name: /^Gleis 1,/ }).click();
   await expect(page.locator('[data-reihe="bau"]')).toBeVisible();
-  await page.getByRole("button", { name: "Neues Gleis, weiterschalten" }).click();
+  await expect(page.getByRole("button", { name: /^Gleis 2, noch nicht gebaut/ })).toContainText("G2");
+  await page.getByRole("button", { name: /^Gleis 2, noch nicht gebaut/ }).click();
   await expect(page.locator('[data-reihe="gleis0"]')).toBeVisible();
 });
 
@@ -68,15 +70,15 @@ test("baut ein Gleis in der Richtung des Zuges und behält es nach dem Neuladen"
   await page.getByRole("button", { name: /^Gleis für Fahrt nach \w+ bauen für 300 Euro/ }).click();
   await expect(page.locator("#eb-geld")).toHaveText("700 €");
   // Ein neues Gleis fasst einen Wagen; ein zweiter Platz kostet 100 €.
-  await expect(page.getByRole("button", { name: /^Gleis 2, 1 von 5/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Gleis 2, 1 von 6/ })).toBeVisible();
   await page.getByRole("button", { name: /^Stellplatz dazukaufen für 100 Euro/ }).click();
   await expect(page.locator("#eb-geld")).toHaveText("600 €");
   await kupplungen(page, "zug").first().click();
-  await expect(page.locator('[data-reihe="gleis2"] .eb-wagen b')).toHaveText(["Gäste", "Korn"]);
+  await expect(page.locator('[data-reihe="gleis1"] .eb-wagen b')).toHaveText(["Gäste", "Korn"]);
   await page.waitForTimeout(2500);
   await page.reload();
   await page.getByRole("button", { name: /^Gleis 1,/ }).click();
-  await expect(page.locator('[data-reihe="gleis2"] .eb-wagen b')).toHaveText(["Gäste", "Korn"]);
+  await expect(page.locator('[data-reihe="gleis1"] .eb-wagen b')).toHaveText(["Gäste", "Korn"]);
 });
 
 test("fährt mit dem Hebel zum nächsten Ort und behält den Stand nach dem Neuladen", async ({ page }) => {
@@ -101,6 +103,10 @@ test("schaltet einen Richtungspfeil ein und wieder aus", async ({ page }) => {
 test("nimmt einen Tipp an, während ein Wagen lädt", async ({ page }) => {
   const z = neuesSpiel();
   z.flaute = true;
+  // Die Stadt hat zu Beginn kein Abstellgleis: eines mit zwei Plätzen dazu.
+  z.gebaut = { stadt: ["+"] };
+  z.gleise["stadt:0"] = [];
+  z.mehr = { ...z.mehr, "stadt:0": 1 };
   z.zug.ort = "stadt";
   z.zug.spur = ["NW+"];
   z.zug.w = haltAm(ORTE[0], "+");

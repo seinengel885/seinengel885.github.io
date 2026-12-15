@@ -21,8 +21,7 @@ export function ladeSpiel() {
 const frueherGrund = (ort) => (ort === "rangier" ? 3 : 2);
 
 /**
- * Fassung 2: neue Stumpfgleise fassen einen Wagen, Ausbau der Orte wird gekauft, nach Westen hält die Zeche ohne
- * Abstellgleis, die Nachfrage hat Obergrenzen. Bestehende Gleise behalten ihre Plätze, Orte ihre Größe.
+ * Fassung 2: neue Stumpfgleise fassen einen Wagen, Ausbau der Orte wird gekauft, die Nachfrage hat Obergrenzen. Bestehende Gleise behalten ihre Plätze, Orte ihre Größe.
  * @param {any} z
  */
 function auf2(z) {
@@ -32,7 +31,6 @@ function auf2(z) {
   }
   delete z.stufe;
   z.ausbau = Object.fromEntries(ORTE.map((o) => [o.id, Math.min(3, Math.floor((z.geliefert?.[o.id] ?? 0) / 8))]));
-  loeseZecheWestGleise(z);
   /** @type {Map<string, number>} */
   const gezaehlt = new Map();
   z.warten = z.warten.filter((/** @type {import("./welt.js").Fracht} */ f) => {
@@ -41,32 +39,24 @@ function auf2(z) {
     gezaehlt.set(name, (gezaehlt.get(name) ?? 0) + 1);
     return !s || (gezaehlt.get(name) ?? 0) <= lager(z, s);
   });
-  z.stand = STAND;
 }
 
-/** Gleise der Zeche für die Fahrt nach Westen gibt es nicht mehr: Ihre Wagen stehen wieder am Rangierbahnhof. @param {any} z */
-function loeseZecheWestGleise(z) {
-  const alt = /** @type {string[]|undefined} */ (z.gebaut?.zeche);
-  if (!alt?.includes("-")) return;
-  const erste = ORTE.find((o) => o.id === "zeche")?.gleise.length ?? 0;
-  const behalten = alt.filter((r) => r !== "-");
-  const gleise = alt.map((_, i) => z.gleise[`zeche:${erste + i}`] ?? []);
-  const mehr = alt.map((_, i) => z.mehr[`zeche:${erste + i}`]);
-  for (let i = 0; i < alt.length; i++) {
-    delete z.gleise[`zeche:${erste + i}`];
-    delete z.mehr[`zeche:${erste + i}`];
-  }
-  let n = 0;
-  alt.forEach((r, i) => {
-    if (r === "-") {
-      z.gleise["rangier:0"].push(...gleise[i]);
-      return;
-    }
-    z.gleise[`zeche:${erste + n}`] = gleise[i];
-    if (mehr[i] !== undefined) z.mehr[`zeche:${erste + n}`] = mehr[i];
-    n++;
-  });
-  z.gebaut.zeche = behalten;
+/** Gleise, die ein Ort bis Fassung 2 von Anfang an hatte und das neue Spiel nicht mehr. */
+const FRUEHERE_GLEISE = /** @type {Record<string, ("+"|"-")[]>} */ ({
+  stadt: ["+"],
+  dorf: ["+"],
+  zeche: ["+"],
+  rangier: ["-"],
+});
+
+/**
+ * Fassung 3: Nur noch Rangierbahnhof, Forst und Sägewerk starten mit einem Abstellgleis. Wer die anderen schon hatte,
+ * behält sie als gebaute Gleise an gleicher Stelle: Die Nummern bleiben, nur die Liste wandert.
+ * @param {any} z
+ */
+function auf3(z) {
+  z.gebaut ??= {};
+  for (const [ort, gleise] of Object.entries(FRUEHERE_GLEISE)) z.gebaut[ort] = [...gleise, ...(z.gebaut[ort] ?? [])];
 }
 
 /**
@@ -91,7 +81,9 @@ export function uebernehme(z) {
     z.zug = startzug(z.zug.wagen);
     stelleEin(z);
   }
-  if ((z.stand ?? 1) < STAND) auf2(z);
+  if ((z.stand ?? 1) < 2) auf2(z);
+  if ((z.stand ?? 1) < 3) auf3(z);
+  z.stand = STAND;
   return z;
 }
 

@@ -17,7 +17,6 @@ const leiste = el("eb-leiste");
 
 let spiel = ladeSpiel();
 let tempo = 1;
-let pause = false;
 let vorher = 0;
 let gespeichert = 0;
 
@@ -46,7 +45,7 @@ function bild(jetzt) {
   // Nach einer Pause des Geräts nicht alles nachholen.
   const dt = Math.min(0.1, (jetzt - vorher) / 1000);
   vorher = jetzt;
-  if (!pause && !document.querySelector("dialog[open]")) for (let i = 0; i < tempo; i++) tick(spiel, dt);
+  if (!document.querySelector("dialog[open]")) tick(spiel, dt * tempo);
   zeige();
   if (jetzt - gespeichert > 2000) {
     gespeichert = jetzt;
@@ -60,14 +59,9 @@ verbinde(() => spiel);
 /** @param {string} id @param {() => void} tun */
 const beiKlick = (id, tun) => el(id).addEventListener("click", tun);
 
-beiKlick("eb-pause", () => {
-  pause = !pause;
-  el("eb-pause").setAttribute("aria-pressed", String(pause));
-  el("eb-pause").textContent = pause ? "Weiter" : "Pause";
-});
 beiKlick("eb-tempo", () => {
-  tempo = tempo === 1 ? 2 : 1;
-  el("eb-tempo").setAttribute("aria-pressed", String(tempo === 2));
+  tempo = tempo === 1 ? 1.5 : 1;
+  el("eb-tempo").setAttribute("aria-pressed", String(tempo !== 1));
 });
 beiKlick("eb-ausbau", () =>
   oeffneAusbau(spiel, () => {

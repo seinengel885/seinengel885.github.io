@@ -26,7 +26,7 @@ describe("zielUrl", () => {
 describe("waehleFenster", () => {
   const f = (/** @type {string} */ url) => ({ url });
   it("ignoriert Fenster außerhalb des Scopes", () => {
-    expect(l.waehleFenster([f("https://probe.example/andere/")], SCOPE + "x", SCOPE)).toBeNull();
+    expect(l.waehleFenster([f("https://probe.example/andere/")], `${SCOPE}x`, SCOPE)).toBeNull();
   });
   it("nimmt das Fenster mit genau dem Ziel", () => {
     const a = f(SCOPE);

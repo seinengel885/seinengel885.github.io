@@ -2,9 +2,9 @@
 const NAME = String.raw`(\w+(?:\.\w+)?)`;
 const SPALTENNAME = String.raw`((?:\w+\.){1,2}\w+)`;
 const ERLAUBT_MIT_ZIEL = [
-  new RegExp(String.raw`^insert into ${NAME}`),
-  new RegExp(String.raw`^create table (?:if not exists )?${NAME}`),
-  new RegExp(String.raw`^comment on table ${NAME}`),
+  new RegExp(`^insert into ${NAME}`),
+  new RegExp(`^create table (?:if not exists )?${NAME}`),
+  new RegExp(`^comment on table ${NAME}`),
   new RegExp(String.raw`^create (?:unique )?index (?:concurrently )?(?:if not exists )?(?:\w+ )?on (?:only )?${NAME}`),
   new RegExp(String.raw`^create policy \w+ on ${NAME}`),
   new RegExp(String.raw`^create (?:or replace )?trigger \w+ (?:before|after|instead of) [a-z_, ]*? on ${NAME}`),
@@ -221,12 +221,12 @@ function pruefeAnweisung(s, kontext, praefixe) {
     if (!/\b(?:insert|update|delete)\b/.test(s)) return selectGrund(s, praefixe);
     return `ändert oder ${/\bdelete\b/.test(s) ? "löscht endgültig " : "überschreibt "}Daten innerhalb von with`;
   }
-  const update = new RegExp(String.raw`^update (?:only )?${NAME}`).exec(s);
+  const update = new RegExp(`^update (?:only )?${NAME}`).exec(s);
   if (update)
     return (
       zielGrund(update[1], praefixe) ?? whereGrund(s, zerlege(update[1]).objekt, "ändert") ?? aufrufGrund(s, praefixe)
     );
-  const loeschen = new RegExp(String.raw`^delete from (?:only )?${NAME}`).exec(s);
+  const loeschen = new RegExp(`^delete from (?:only )?${NAME}`).exec(s);
   if (loeschen)
     return (
       zielGrund(loeschen[1], praefixe) ??
@@ -242,7 +242,7 @@ function pruefeAnweisung(s, kontext, praefixe) {
       zielGrund(aendern[1], praefixe) ?? (nurAdd ? null : "ändert eine Tabelle über add und row level security hinaus")
     );
   }
-  const spalte = new RegExp(String.raw`^comment on column ${SPALTENNAME}`).exec(s);
+  const spalte = new RegExp(`^comment on column ${SPALTENNAME}`).exec(s);
   if (spalte) return zielGrund(spalte[1].replace(/\.[^.]+$/, ""), praefixe);
   if (/^create table [^(]*\bas\b/.test(s)) return "create table … as kopiert Daten in eine neue Tabelle";
   if (/^create (?:or replace )?function\b/.test(s)) return funktionGrund(s, kontext, praefixe);

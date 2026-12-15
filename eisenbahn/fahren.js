@@ -9,8 +9,8 @@ import { haltAm, ORTE, offen } from "./welt.js";
 
 const FAHRTEMPO = 55;
 /** Anfahren und Bremsen auf der Strecke in Einheiten je Sekunde zum Quadrat. */
-export const ANFAHREN = 26;
-export const BREMSEN = 34;
+export const ANFAHREN = 45;
+export const BREMSEN = 56;
 /** Langsamstes Tempo kurz vor dem Halt, damit der Zug ihn auch erreicht. */
 const SCHLEICHEN = 5;
 /** Länge der Spur, die hinter der Lok gemerkt wird (längster Zug samt Reserve). */

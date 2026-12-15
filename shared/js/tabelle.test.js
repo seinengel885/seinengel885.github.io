@@ -59,7 +59,10 @@ const sb = {
       fake.rufe.push(ruf);
       return antwort(ruf);
     });
-    const setze = (/** @type {Partial<Ruf>} */ w) => (Object.assign(ruf, w), kette);
+    const setze = (/** @type {Partial<Ruf>} */ w) => {
+      Object.assign(ruf, w);
+      return kette;
+    };
     /** @type {any} */
     const kette = Object.assign(ergebnis, {
       select: () => kette,

@@ -7,7 +7,7 @@ import { zeichneOrte } from "./landschaft.js";
 import { abzweige, KANTENNAMEN, laenge, verbinder } from "./netz.js";
 import { neuerRauch, zeichneRauch } from "./rauch.js";
 import { zeichneSignale } from "./signal.js";
-import { bahnsteig, gleiseAm, masse, maxPlaetze, ORTE, offen, prellbock, WAGEN_LAENGE } from "./welt.js";
+import { bahnsteig, gleiseAm, MAX_KRAFT, masse, ORTE, offen, prellbock, WAGEN_LAENGE } from "./welt.js";
 
 const rauch = neuerRauch();
 
@@ -76,7 +76,7 @@ function stumpfPunkte(ort, ende, richtung, nr) {
 function vorschau(c, z, { ort, richtung }) {
   if (!gleisAngebot(z, ort, richtung)) return;
   const nr = gleiseAm(z, ort).filter((g) => g.richtung === richtung).length;
-  const ende = -(masse(ort).vorlauf + maxPlaetze(ort) * WAGEN_LAENGE);
+  const ende = -(masse(ort).vorlauf + MAX_KRAFT * WAGEN_LAENGE);
   const punkte = stumpfPunkte(ort, ende, richtung, nr);
   c.strokeStyle = LAND.tinte;
   c.lineWidth = 2.5;
@@ -121,9 +121,8 @@ function gleise(c, z) {
 
 /** Bahnsteig von der Lok des einen bis zur Lok des anderen Zuges, zur Feldmitte hin beim Ort. @param {Stift} c @param {import("./welt.js").Ort} ort */
 function zeichneBahnsteig(c, ort) {
-  const richtung = ort.gleise[0];
-  // Gegenüber den Gleisen der anderen Richtung, die neben dem Bahnsteig liegen.
-  const seite = ort.faecher[richtung === "+" ? "-" : "+"].seite * 10;
+  // Gegenüber dem Abstellgleis in Richtung plus: Dort zweigt es neben dem Zug ab.
+  const seite = -ort.faecher["+"].seite * 10;
   c.strokeStyle = LAND.bahnsteig;
   c.lineWidth = 6;
   c.beginPath();

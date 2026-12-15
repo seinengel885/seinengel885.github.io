@@ -2,7 +2,7 @@
 
 import { groesse } from "./fracht.js";
 import { neuerWagen } from "./logik.js";
-import { gleiseAm, MAX_KRAFT, maxJeRichtung, maxPlaetze, ORTE, offen, plaetze, WAREN } from "./welt.js";
+import { gleiseAm, MAX_KRAFT, maxJeRichtung, ORTE, offen, plaetze, WAREN } from "./welt.js";
 
 /** @typedef {import("./welt.js").Spiel} Spiel */
 /** @typedef {import("./welt.js").Ware} Ware */
@@ -115,7 +115,7 @@ export function kaufe(z, id) {
  */
 export function platzAngebot(z, ort, gleis) {
   const hat = plaetze(z, ort, gleis);
-  if (hat >= maxPlaetze(ort)) return null;
+  if (hat >= MAX_KRAFT) return null;
   // Der zweite Platz ist günstig, jeder weitere kostet mehr.
   const preis = 100 * hat;
   // Beim Rangieren darf der Prellbock nicht wandern.
@@ -137,7 +137,7 @@ export function kaufePlatz(z, ort, gleis) {
  * @param {Spiel} z @param {string} ort @param {"+"|"-"} richtung
  */
 export function gleisAngebot(z, ort, richtung) {
-  if (!offen(z, ort) || gleiseAm(z, ort).filter((g) => g.richtung === richtung).length >= maxJeRichtung(ort, richtung))
+  if (!offen(z, ort) || gleiseAm(z, ort).filter((g) => g.richtung === richtung).length >= maxJeRichtung(ort))
     return null;
   const preis = 300 * ((z.gebaut?.[ort]?.length ?? 0) + 1);
   // Während des Rangierens wird nicht gebaut.
