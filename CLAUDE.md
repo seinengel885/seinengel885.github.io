@@ -13,7 +13,7 @@
 - Allgemeines Vorgehen steht in `PROGRAMMIEREN.md` (Repo `zentrale`): offene Fragen vorab klären, dann autonom bauen, selbst prüfen und spielen. Skills wählt Claude nach Nutzen.
 - Riskante Aufgaben (Datenverlust, Datenumzug, Rechte/Sicherheit, Live-Gang) von `pruefer` gegenlesen lassen.
 - Rollen in `.claude/agents/`: `umsetzer`, `sucher`, `testlaeufer`, `pruefer`.
-- Beim Bauen nur die Tests zur geänderten Stelle. Vor dem Commit: `npm run check` und `npm run e2e` komplett und sauber grün, auch bei Altlasten in fremden Dateien (dann gleich beheben).
+- Beim Bauen nur die Tests zur geänderten Stelle. Vor dem Commit: `npm run check` und `npm run e2e` komplett und sauber grün, auch bei Altlasten in fremden Dateien (dann gleich beheben). `.githooks/pre-commit` führt `check` beim Commit aus (einmal je Klon: `git config core.hooksPath .githooks`).
 - Tests mit vielen Punktpaaren: ein `expect` am Ende statt je Paar (sonst Zeitlimit).
 
 ## Code

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Vor jedem Commit: voller Check (inkl. Privat-Pruefung).
+npm run -s check || { echo "check rot - Commit abgebrochen" >&2; exit 1; }
