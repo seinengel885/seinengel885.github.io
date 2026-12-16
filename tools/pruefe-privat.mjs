@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { dateiliste } from "./pruefe-dateien.mjs";
 
+/** Adressen, die öffentlich sein dürfen (GitHub-noreply, Claude). */
+const NEUTRALE_MAIL = /(@users\.noreply\.github\.com|^noreply@(github|anthropic)\.com)$/i;
 const JWT = /eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]*/g;
 
 /** @param {string} text */
@@ -45,13 +48,28 @@ export function pruefeText(quelle, text, begriffe) {
   return meldungen;
 }
 
+/** @param {string[]} argumente */
+const git = (argumente) =>
+  execFileSync("git", argumente, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+
+/** `.privat-wortliste.txt` hier, sonst im Haupt-Klon (Worktrees haben keine eigene). */
+function standardListe() {
+  const hier = ".privat-wortliste.txt";
+  if (existsSync(hier)) return hier;
+  try {
+    return join(dirname(git(["rev-parse", "--git-common-dir"]).trim()), hier);
+  } catch {
+    return hier;
+  }
+}
+
 /**
  * Liest die Wortliste (Pfad aus PRIVAT_WORTLISTE, sonst .privat-wortliste.txt).
  * @param {Record<string, string | undefined>} env
  * @returns {{ begriffe: string[], fehlt: boolean }}
  */
 export function ladeBegriffe(env) {
-  const pfad = env.PRIVAT_WORTLISTE || ".privat-wortliste.txt";
+  const pfad = env.PRIVAT_WORTLISTE || standardListe();
   if (!existsSync(pfad)) return { begriffe: [], fehlt: true };
   const begriffe = readFileSync(pfad, "utf8")
     .split("\n")
@@ -60,9 +78,12 @@ export function ladeBegriffe(env) {
   return { begriffe, fehlt: begriffe.length === 0 };
 }
 
+/** @param {string} pfad */
+const ausgenommen = (pfad) => pfad.startsWith("shared/vendor/") || pfad === "package-lock.json";
+
 /** @param {string[]} begriffe */
 function pruefeDateien(begriffe) {
-  const pfade = dateiliste().filter((p) => !p.startsWith("shared/vendor/") && p !== "package-lock.json");
+  const pfade = dateiliste().filter((p) => !ausgenommen(p));
   const meldungen = [];
   for (const pfad of pfade) {
     meldungen.push(...pruefeText(`${pfad} (Dateipfad)`, pfad, begriffe));
@@ -74,27 +95,92 @@ function pruefeDateien(begriffe) {
   return meldungen;
 }
 
+/**
+ * Namen und Nachricht eines Commits.
+ * @param {string} sha
+ * @param {string[]} begriffe
+ */
+function pruefeAngaben(sha, begriffe) {
+  const quelle = `commit ${sha.slice(0, 7)}`;
+  const [autor, committer, ...nachricht] = git(["show", "-s", "--format=%an%n%cn%n%B", sha]).split("\n");
+  return pruefeText(quelle, [autor, committer, ...nachricht].join("\n"), begriffe);
+}
+
+/**
+ * Nur beim Push: ältere, schon veröffentlichte Commits tragen noch andere Adressen.
+ * @param {string} sha
+ */
+function pruefeAdressen(sha) {
+  const mails = git(["show", "-s", "--format=%ae%n%ce", sha]).trim().split("\n");
+  if (mails.every((mail) => NEUTRALE_MAIL.test(mail))) return [];
+  return [
+    `commit ${sha.slice(0, 7)} private Mailadresse (git config user.email auf die GitHub-noreply-Adresse setzen)`,
+  ];
+}
+
+/**
+ * Was ein Commit hinzufügt: Dateipfade und neue Zeilen. So fällt auch auf, was ein späterer Commit wieder entfernt.
+ * @param {string} sha
+ * @param {string[]} begriffe
+ */
+function pruefeInhalt(sha, begriffe) {
+  // Der Commit steht vor den Zusätzen: alles nach „--“ liest Git als Pfad.
+  const zeige = (/** @type {string[]} */ ...a) =>
+    git([
+      "-c",
+      "core.quotepath=off",
+      "show",
+      "--format=",
+      "--no-renames",
+      "--diff-merges=first-parent",
+      "--diff-filter=AM",
+      sha,
+      ...a,
+    ]);
+  const meldungen = [];
+  for (const pfad of zeige("--name-only").split("\n").filter(Boolean)) {
+    if (ausgenommen(pfad)) continue;
+    const quelle = `commit ${sha.slice(0, 7)} ${pfad}`;
+    meldungen.push(...pruefeText(`${quelle} (Dateipfad)`, pfad, begriffe));
+    const neu = zeige("--no-color", "-U0", "--", pfad)
+      .split("\n")
+      .filter((z) => z.startsWith("+") && !z.startsWith("+++"));
+    for (const zeile of neu) meldungen.push(...pruefeText(quelle, zeile.slice(1), begriffe));
+  }
+  return meldungen;
+}
+
 /** @param {string[]} begriffe */
 function pruefeCommits(begriffe) {
   const basis = process.env.PRIVAT_BASIS || "origin/main";
-  let ausgabe;
+  let liste;
   try {
-    ausgabe = execFileSync("git", ["log", "--format=%H%n%B%x00", `${basis}..HEAD`], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    liste = git(["rev-list", `${basis}..HEAD`]);
   } catch {
-    console.error(`Hinweis: Basis ${basis} nicht gefunden, Commit-Nachrichten nicht geprüft.`);
+    console.error(`Hinweis: Basis ${basis} nicht gefunden, Commits nicht geprüft.`);
     return [];
   }
-  return ausgabe
-    .split("\0")
-    .map((block) => block.replace(/^\n/, ""))
+  return liste
+    .split("\n")
     .filter(Boolean)
-    .flatMap((block) => {
-      const [sha, ...rest] = block.split("\n");
-      return pruefeText(`commit ${sha.slice(0, 7)}`, rest.join("\n"), begriffe);
-    });
+    .flatMap((sha) => pruefeAngaben(sha, begriffe));
+}
+
+/**
+ * pre-push: jeder Commit, der noch auf keinem Remote liegt.
+ * @param {string} eingabe Zeilen „lokaler-ref sha remote-ref sha“, wie Git sie dem Hook übergibt
+ * @param {string[]} begriffe
+ */
+function pruefePush(eingabe, begriffe) {
+  const spitzen = eingabe
+    .split("\n")
+    .map((zeile) => zeile.split(" ")[1])
+    .filter((sha) => sha && !/^0+$/.test(sha));
+  if (!spitzen.length) return [];
+  return git(["rev-list", ...spitzen, "--not", "--remotes"])
+    .split("\n")
+    .filter(Boolean)
+    .flatMap((sha) => [...pruefeAngaben(sha, begriffe), ...pruefeAdressen(sha), ...pruefeInhalt(sha, begriffe)]);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -105,7 +191,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     );
     process.exit(1);
   }
-  const meldungen = [...pruefeDateien(begriffe), ...pruefeCommits(begriffe)];
+  const meldungen = process.argv.includes("--push")
+    ? pruefePush(readFileSync(0, "utf8"), begriffe)
+    : [...pruefeDateien(begriffe), ...pruefeCommits(begriffe)];
   if (meldungen.length) {
     console.log(meldungen.join("\n"));
     process.exitCode = 1;

@@ -4,7 +4,7 @@
 - **Öffentliches Repo: nichts Persönliches auf GitHub.** Alles mit persönlichem Bezug – Namen, Familienbezüge, Gewohnheiten, Orte,
   auch wenn es Steuerelemente sind (z. B. wer ein Herz setzen kann) – steht nur in der Datenbank und wird zur Laufzeit geladen.
   Das gilt auch für Kommentare, Commit-Nachrichten, `version.js`, README und diese Datei. Vorschau und Tests nutzen erfundene Namen.
-  README nur mit dem Nötigsten. `npm run check` enthält `pruefe-privat`. Ohne Wortliste blockt die Prüfung, nie mit `--no-verify` umgehen. Die Wortliste liegt lokal in `.privat-wortliste.txt` (gitignored, Quelle: Tabelle `kern_privat_begriffe`), in CI als Secret `PRIVAT_WORTLISTE`.
+  README nur mit dem Nötigsten. `npm run check` enthält `pruefe-privat`. Ohne Wortliste blockt die Prüfung, nie mit `--no-verify` umgehen. Die Wortliste liegt lokal in `.privat-wortliste.txt` (gitignored, Quelle: Tabelle `kern_privat_begriffe`), in CI als Secret `PRIVAT_WORTLISTE`. Fehlt die Datei (neuer Klon, Cloud): `select begriff from public.kern_privat_begriffe` per Supabase lesen und je Zeile ein Begriff schreiben; Worktrees nutzen die des Haupt-Klons. Commits nur mit neutralem Namen und GitHub-noreply-Adresse (`git config user.name` / `user.email`).
 - **Auf GitHub nur Code, keine Inhalte** (Rezepte, Fotos usw. nur in Supabase). Nie Daten oder geheime Schlüssel ins Repo legen.
   Zugriff nur für Adressen in `public.allowed_users`.
 - **Antworten kurz und stichpunktartig.** Keine langen Erklärungen, keine Wiederholung des Bisherigen.

@@ -3,6 +3,7 @@
    Die Fußzeile zeigt „Version nr“; ein Tipp darauf klappt die letzten Änderungen auf.
    globalThis statt window: Die Service Worker laden die Datei per importScripts (Speichername je Version). */
 globalThis.SITE_VERSIONEN = [
+  { nr: 44, stand: "2026-12-16 09:13", was: "Intern: Schutz vor versehentlich Veröffentlichtem verbessert, für die Apps ändert sich nichts" },
   { nr: 43, stand: "2026-12-16 08:53", was: "Intern: Prüfung vor dem Veröffentlichen ist strenger, für die Apps ändert sich nichts" },
   { nr: 42, stand: "2026-12-15 14:00", was: "Kleinbahn: Fracht erscheint je Strecke für sich (Stadt viel, Dorf mittel, Forst und Sägewerk wenig), Wagenfarbe mit Zwischenstand beim Laden und Entladen, Gleise und Plätze kosten immer gleich viel, Rangier-Startgleis für zwei Wagen" },
   { nr: 41, stand: "2026-12-15 13:20", was: "Intern: Prüfung läuft beim Commit statt bei jedem Halt" },

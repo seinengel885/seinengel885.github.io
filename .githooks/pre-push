@@ -1,3 +1,3 @@
 #!/bin/sh
-# Vor jedem Push: auch die Commit-Nachrichten auf Persönliches prüfen.
-node tools/pruefe-privat.mjs || { echo "pruefe-privat rot - Push abgebrochen" >&2; exit 1; }
+# Vor jedem Push: jeden neuen Commit auf PersÃ¶nliches prÃ¼fen (Inhalt, Namen, Adressen, Nachricht).
+node tools/pruefe-privat.mjs --push || { echo "pruefe-privat rot - Push abgebrochen" >&2; exit 1; }
