@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "check": "node tools/check.mjs",
+    "prepare": "git config core.hooksPath .githooks",
     "test": "vitest run --reporter=dot",
     "e2e": "playwright test --trace off",
     "lint": "biome check .",

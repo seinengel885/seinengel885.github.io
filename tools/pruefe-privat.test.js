@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,5 +46,16 @@ describe("ladeBegriffe", () => {
   });
   it("meldet eine fehlende Liste", () => {
     expect(ladeBegriffe({ PRIVAT_WORTLISTE: "/nicht/da.txt" }).fehlt).toBe(true);
+  });
+});
+
+describe("Aufruf", () => {
+  it("bricht ohne Wortliste ab, auch außerhalb von CI", () => {
+    const lauf = spawnSync(process.execPath, ["tools/pruefe-privat.mjs"], {
+      env: { ...process.env, CI: "", PRIVAT_WORTLISTE: "/nicht/da.txt" },
+      encoding: "utf8",
+    });
+    expect(lauf.status).toBe(1);
+    expect(lauf.stdout).toContain("Wortliste fehlt");
   });
 });

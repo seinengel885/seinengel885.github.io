@@ -99,11 +99,12 @@ function pruefeCommits(begriffe) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { begriffe, fehlt } = ladeBegriffe(process.env);
-  if (fehlt && process.env.CI === "true") {
-    console.log("Secret PRIVAT_WORTLISTE fehlt");
+  if (fehlt) {
+    console.log(
+      "Wortliste fehlt: .privat-wortliste.txt aus Tabelle kern_privat_begriffe anlegen (CI: Secret PRIVAT_WORTLISTE).",
+    );
     process.exit(1);
   }
-  if (fehlt) console.error("Hinweis: keine Wortliste (.privat-wortliste.txt), nur Schlüssel werden geprüft.");
   const meldungen = [...pruefeDateien(begriffe), ...pruefeCommits(begriffe)];
   if (meldungen.length) {
     console.log(meldungen.join("\n"));

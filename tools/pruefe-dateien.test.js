@@ -10,6 +10,9 @@ const tools = fileURLToPath(new URL(".", import.meta.url));
 // Schlüsselmuster zusammengesetzt, damit diese Datei sich nicht selbst meldet.
 const schluessel = `sb_${"secret"}_abcdefghijklmnop1234`;
 
+// Beim Commit setzt Git GIT_INDEX_FILE (in Worktrees auch GIT_DIR): ohne dies träfen die Probe-Repos das echte.
+for (const name of Object.keys(process.env)) if (name.startsWith("GIT_")) delete process.env[name];
+
 /** Legt ein Git-Repo mit einer versionierten Datei an. */
 function neuesRepo() {
   const wurzel = mkdtempSync(join(tmpdir(), "pd-"));

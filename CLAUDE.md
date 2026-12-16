@@ -4,7 +4,7 @@
 - **Öffentliches Repo: nichts Persönliches auf GitHub.** Alles mit persönlichem Bezug – Namen, Familienbezüge, Gewohnheiten, Orte,
   auch wenn es Steuerelemente sind (z. B. wer ein Herz setzen kann) – steht nur in der Datenbank und wird zur Laufzeit geladen.
   Das gilt auch für Kommentare, Commit-Nachrichten, `version.js`, README und diese Datei. Vorschau und Tests nutzen erfundene Namen.
-  README nur mit dem Nötigsten. `npm run check` enthält `pruefe-privat`; die Wortliste liegt lokal in `.privat-wortliste.txt` (gitignored, Quelle: Tabelle `kern_privat_begriffe`), in CI als Secret `PRIVAT_WORTLISTE`.
+  README nur mit dem Nötigsten. `npm run check` enthält `pruefe-privat`. Ohne Wortliste blockt die Prüfung, nie mit `--no-verify` umgehen. Die Wortliste liegt lokal in `.privat-wortliste.txt` (gitignored, Quelle: Tabelle `kern_privat_begriffe`), in CI als Secret `PRIVAT_WORTLISTE`.
 - **Auf GitHub nur Code, keine Inhalte** (Rezepte, Fotos usw. nur in Supabase). Nie Daten oder geheime Schlüssel ins Repo legen.
   Zugriff nur für Adressen in `public.allowed_users`.
 - **Antworten kurz und stichpunktartig.** Keine langen Erklärungen, keine Wiederholung des Bisherigen.
@@ -13,7 +13,7 @@
 - Allgemeines Vorgehen steht in `PROGRAMMIEREN.md` (Repo `zentrale`): offene Fragen vorab klären, dann autonom bauen, selbst prüfen und spielen. Skills wählt Claude nach Nutzen.
 - Riskante Aufgaben (Datenverlust, Datenumzug, Rechte/Sicherheit, Live-Gang) von `pruefer` gegenlesen lassen.
 - Rollen in `.claude/agents/`: `umsetzer`, `sucher`, `testlaeufer`, `pruefer`.
-- Beim Bauen nur die Tests zur geänderten Stelle. Vor dem Commit: `npm run check` und `npm run e2e` komplett und sauber grün, auch bei Altlasten in fremden Dateien (dann gleich beheben). `.githooks/pre-commit` führt `check` beim Commit aus (einmal je Klon: `git config core.hooksPath .githooks`).
+- Beim Bauen nur die Tests zur geänderten Stelle. Vor dem Commit: `npm run check` und `npm run e2e` komplett und sauber grün, auch bei Altlasten in fremden Dateien (dann gleich beheben). `.githooks/pre-commit` führt `check` beim Commit aus und `.githooks/pre-push` die Privat-Prüfung beim Push (`npm ci` richtet die Hooks ein).
 - Tests mit vielen Punktpaaren: ein `expect` am Ende statt je Paar (sonst Zeitlimit).
 
 ## Code
@@ -40,8 +40,9 @@
 - Claude arbeitet lokal, testet selbst (Playwright; Testserver siehe `testen.md` im App-Wissen).
   Nur in der Home-Bildschirm-App Sichtbares (z. B. Tastatur): Bildschirmfotos aus Playwright.
 - **Keine Artefakt-Vorschau:** Etwas ist entweder ein Artefakt oder eine App, nie beides.
-- Ist eine Änderung fertig und getestet (`check` und `e2e` grün), geht Claude ohne Rückfrage live (der Nutzer hat das dauerhaft erlaubt): direkt auf `main` pushen (GitHub Pages liefert von `main` aus) –
+- Ist eine Änderung fertig und getestet (`check` und `e2e` grün), geht Claude ohne Rückfrage live (dauerhaft erlaubt): direkt auf `main` pushen (GitHub Pages liefert von `main` aus) –
   ohne Pull Request, ohne weitere Branches. Vorher `git fetch origin main` und `origin/main` mergen, nie mit force pushen. Den Arbeitsbranch darf Claude jederzeit pushen (Sicherung).
+- **Fertig ist erst, wenn die GitHub-Prüfung `check` grün ist:** nach jedem Push im Hintergrund abwarten (`https://api.github.com/repos/seinengel885/seinengel885.github.io/actions/runs?head_sha=<sha>`), bei Rot selbst beheben.
 - **Bei jedem Push auf `main`: `shared/version.js` ergänzen**: oben in `SITE_VERSIONEN` einen Eintrag mit der nächsten `nr`, `stand` (Zeit Europe/Berlin) und `was` (kurz, was neu ist). Näheres: `docs/architektur.md`.
 
 ## Verweise
