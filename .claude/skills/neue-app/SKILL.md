@@ -36,4 +36,4 @@ Nichts Persönliches ins Repo (Namen, Bezüge, Orte nur in der Datenbank). Im Zw
 ## Regeln
 - Farben, Abstände, Radien, Schriftgrößen nur als `var(--…)`; gemeinsame Klassen `.b-…`, eigene mit dem CSS-Präfix. Höchstens 300 Zeilen je JS-/CSS-Datei, kein Inline-JS/-CSS.
 - Vor der Oberflächenarbeit `README.md` im App-Wissen lesen: `projekte/apps/wissen/` im Repo `zentrale` (lokal `../wissen/`, in der Cloud `~/Claude/projekte/apps/wissen/`).
-- Live-Gang nur nach Rückfrage; bei Push auf `main` `shared/version.js` ergänzen.
+- Live-Gang ohne Rückfrage, sobald `check` und `e2e` grün sind (Ablauf in `CLAUDE.md`); bei Push auf `main` `shared/version.js` ergänzen.

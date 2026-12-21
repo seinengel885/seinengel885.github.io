@@ -3,6 +3,7 @@
    Die Fußzeile zeigt „Version nr“; ein Tipp darauf klappt die letzten Änderungen auf.
    globalThis statt window: Die Service Worker laden die Datei per importScripts (Speichername je Version). */
 globalThis.SITE_VERSIONEN = [
+  { nr: 46, stand: "2026-12-21 22:20", was: "Intern: Anleitung für neue Apps berichtigt, für die Apps ändert sich nichts" },
   { nr: 45, stand: "2026-12-16 10:51", was: "Intern: ältere Projektunterlagen bereinigt, für die Apps ändert sich nichts" },
   { nr: 44, stand: "2026-12-16 09:13", was: "Intern: Schutz vor versehentlich Veröffentlichtem verbessert, für die Apps ändert sich nichts" },
   { nr: 43, stand: "2026-12-16 08:53", was: "Intern: Prüfung vor dem Veröffentlichen ist strenger, für die Apps ändert sich nichts" },
