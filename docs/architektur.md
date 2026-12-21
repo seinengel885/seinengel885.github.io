@@ -33,6 +33,6 @@ App trägt fällige Mitteilung in `kern_mitteilungen` ein → Zeitplan (`pg_cron
 - Der private Schlüssel liegt nur als Secret der Edge Function, der öffentliche in `shared/config.js`.
 
 ## Modellempfehlung
-- Opus beim Entwerfen neuer Apps oder Architektur.
-- Sonnet bei Änderungen (ggf. `/advisor`).
+- Sonnet (mittlerer Aufwand) bei Änderungen; übersieht es etwas, `/effort high`.
+- Opus beim Entwerfen neuer Apps, beim Umbau von Architektur oder Daten und bei unklaren Fehlern, gleich beim Chatstart.
 - Rollen der Subagenten: `.claude/agents/`.
