@@ -13,7 +13,7 @@
 - Allgemeines Vorgehen steht in `PROGRAMMIEREN.md` (Repo `zentrale`, lokal `../../../PROGRAMMIEREN.md`, in der Cloud `~/Claude/PROGRAMMIEREN.md`).
 - Riskante Aufgaben (Datenverlust, Datenumzug, Rechte/Sicherheit, erster Live-Gang einer App) von `pruefer` gegenlesen lassen. Die übrigen Rollen in `.claude/agents/` (`umsetzer`, `sucher`, `testlaeufer`) sind ein Angebot.
 - `.githooks/pre-commit` führt `npm run check` bei jedem Commit aus, `.githooks/pre-push` die Privat-Prüfung beim Push (`npm ci` richtet die Hooks ein). `check` darum nicht zusätzlich vorher starten.
-- Browser-Tests vor dem Push nach Reichweite: nur eine App geändert → `npm run e2e -- <ordner>`; `shared/`, `_vorlage/` oder Test-Werkzeuge geändert → `npm run e2e` komplett; nur Doku oder `.claude/` → keine. GitHub prüft nach dem Push alles. Rote Altlasten in fremden Dateien gleich beheben.
+- Browser-Tests vor dem Push nach Reichweite: nur eine App geändert → `npm run e2e -- <ordner>`; `shared/` (außer dem Eintrag in `version.js`), `_vorlage/` oder Test-Werkzeuge geändert → `npm run e2e` komplett; nur Doku oder `.claude/` → keine. GitHub prüft nach dem Push alles. Rote Altlasten in fremden Dateien gleich beheben.
 - Tests mit vielen Punktpaaren: ein `expect` am Ende statt je Paar (sonst Zeitlimit).
 
 ## Code
