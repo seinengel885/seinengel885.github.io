@@ -54,4 +54,3 @@ Erst nach Bestätigung ausführen.
 
 ## Regeln
 - Struktur nie direkt per `execute_sql`, immer Migration.
-- Höchstens 300 Zeilen je JS-/CSS-Datei; Details in `CLAUDE.md`.

@@ -10,23 +10,24 @@
 - **Antworten kurz und stichpunktartig.** Keine langen Erklärungen, keine Wiederholung des Bisherigen.
 
 ## Ablauf
-- Allgemeines Vorgehen steht in `PROGRAMMIEREN.md` (Repo `zentrale`): offene Fragen vorab klären, dann autonom bauen, selbst prüfen und spielen. Skills wählt Claude nach Nutzen.
-- Riskante Aufgaben (Datenverlust, Datenumzug, Rechte/Sicherheit, Live-Gang) von `pruefer` gegenlesen lassen.
-- Rollen in `.claude/agents/`: `umsetzer`, `sucher`, `testlaeufer`, `pruefer`.
-- Beim Bauen nur die Tests zur geänderten Stelle. Vor dem Commit: `npm run check` und `npm run e2e` komplett und sauber grün, auch bei Altlasten in fremden Dateien (dann gleich beheben). `.githooks/pre-commit` führt `check` beim Commit aus und `.githooks/pre-push` die Privat-Prüfung beim Push (`npm ci` richtet die Hooks ein).
+- Allgemeines Vorgehen steht in `PROGRAMMIEREN.md` (Repo `zentrale`, lokal `../../../PROGRAMMIEREN.md`, in der Cloud `~/Claude/PROGRAMMIEREN.md`).
+- Riskante Aufgaben (Datenverlust, Datenumzug, Rechte/Sicherheit, erster Live-Gang einer App) von `pruefer` gegenlesen lassen. Die übrigen Rollen in `.claude/agents/` (`umsetzer`, `sucher`, `testlaeufer`) sind ein Angebot.
+- `.githooks/pre-commit` führt `npm run check` bei jedem Commit aus, `.githooks/pre-push` die Privat-Prüfung beim Push (`npm ci` richtet die Hooks ein). `check` darum nicht zusätzlich vorher starten.
+- Browser-Tests vor dem Push nach Reichweite: nur eine App geändert → `npm run e2e -- <ordner>`; `shared/`, `_vorlage/` oder Test-Werkzeuge geändert → `npm run e2e` komplett; nur Doku oder `.claude/` → keine. GitHub prüft nach dem Push alles. Rote Altlasten in fremden Dateien gleich beheben.
 - Tests mit vielen Punktpaaren: ein `expect` am Ende statt je Paar (sonst Zeitlimit).
 
 ## Code
-- Ursache beheben, nicht drumherum bauen. Erst prüfen, ob die native Browser-Funktion reicht; keine Hilfsskripte, die einen eigenen Fehler ausgleichen.
+- **Was in mehreren Apps gleich ist, liegt in `shared/`;** im App-Ordner steht nur, was die App unterscheidet. Varianten als Option am gemeinsamen Baustein. Braucht eine zweite App etwas Vorhandenes, zieht es nach `shared/` um. Dubletten prüft jscpd nur in `shared/`, `_vorlage/` und `tools/`, zwischen Apps also selbst darauf achten.
+- Erst prüfen, ob die native Browser-Funktion reicht.
 - Höchstens 300 Zeilen je JS-/CSS-Datei; eine Aufgabe je Modul, Logik getrennt vom DOM. Kein Inline-JS/-CSS in HTML. Jede Seite bindet `shared/version.js` und `shared/footer.js` ein (Pflicht).
-- Farben, Abstände, Radien, Schriftgrößen nur als `var(--…)` aus `shared/css/tokens.css`; gemeinsame Klassen `.b-…`, app-eigene mit App-Präfix. Bausteine verwenden statt nachbauen.
-- Vor neuem Handler/Klasse nach Gleichartigem suchen (jscpd). JSDoc an exportierten Funktionen.
+- Farben, Abstände, Radien, Schriftgrößen nur als `var(--…)` aus `shared/css/tokens.css`; gemeinsame Klassen `.b-…`, app-eigene mit App-Präfix.
+- JSDoc an exportierten Funktionen.
 - **Vor jeder Arbeit an der Oberfläche** `README.md` im App-Wissen lesen und die passenden Dateien laden: `projekte/apps/wissen/` im Repo `zentrale` (lokal `../wissen/`, in der Cloud `~/Claude/projekte/apps/wissen/`).
 
 ## Apps
-- Jedes Projekt ist ein Ordner (z. B. `einkaufsplaner/`, `todo/`), eingebunden mit `shared/js` und `shared/css`; Vorlage `_vorlage/`. Neue App: Skill `neue-app`.
+- Jedes Projekt ist ein Ordner (z. B. `einkaufsplaner/`, `eisenbahn/`), eingebunden mit `shared/js` und `shared/css`; Vorlage `_vorlage/`. Neue App: Skill `neue-app`.
 - Neue Apps auf der Startseite `index.html` verlinken, mit eigenem Icon (`<ordner>/icons/`: `apple-touch-icon.png` 180 px, `icon-192.png`, `icon-512.png`) und `manifest.webmanifest`.
-- Der Einkaufsplaner hat eigene Regeln: `einkaufsplaner/CLAUDE.md`.
+- Eigene Regeln haben der Einkaufsplaner (`einkaufsplaner/CLAUDE.md`) und die Kleinbahn (`eisenbahn/CLAUDE.md`).
 
 ## Datenbank
 - Supabase-Projekt `ilozkxfqiqdyeejcddes`. Tabellen je App mit Präfix aus `<ordner>/app.json`, Gemeinsames `kern_`.
@@ -40,10 +41,10 @@
 - Claude arbeitet lokal, testet selbst (Playwright; Testserver siehe `testen.md` im App-Wissen).
   Nur in der Home-Bildschirm-App Sichtbares (z. B. Tastatur): Bildschirmfotos aus Playwright.
 - **Keine Artefakt-Vorschau:** Etwas ist entweder ein Artefakt oder eine App, nie beides.
-- Ist eine Änderung fertig und getestet (`check` und `e2e` grün), geht Claude ohne Rückfrage live (dauerhaft erlaubt): direkt auf `main` pushen (GitHub Pages liefert von `main` aus) –
+- Ist eine Änderung fertig und getestet (`check` und die passenden Browser-Tests grün, siehe „Ablauf“), geht Claude ohne Rückfrage live (dauerhaft erlaubt): direkt auf `main` pushen (GitHub Pages liefert von `main` aus) –
   ohne Pull Request, ohne weitere Branches. Vorher `git fetch origin main` und `origin/main` mergen, nie mit force pushen. Den Arbeitsbranch darf Claude jederzeit pushen (Sicherung).
 - **Fertig ist erst, wenn die GitHub-Prüfung `check` grün ist:** nach jedem Push im Hintergrund abwarten (`https://api.github.com/repos/seinengel885/seinengel885.github.io/actions/runs?head_sha=<sha>`), bei Rot selbst beheben.
-- **Bei jedem Push auf `main`: `shared/version.js` ergänzen**: oben in `SITE_VERSIONEN` einen Eintrag mit der nächsten `nr`, `stand` (Zeit Europe/Berlin) und `was` (kurz, was neu ist). Näheres: `docs/architektur.md`.
+- **Bei jedem Push auf `main`, der ausgelieferte Dateien ändert (App-Ordner, `shared/`, Startseite): `shared/version.js` ergänzen**, sonst laden die Apps den alten Stand aus dem Speicher. Reine Doku, Tests, Werkzeuge und `.claude/` brauchen keinen Eintrag. Oben in `SITE_VERSIONEN` einen Eintrag mit der nächsten `nr`, `stand` (Zeit Europe/Berlin) und `was` (kurz, was neu ist). Näheres: `docs/architektur.md`.
 
 ## Verweise
 App-Wissen `projekte/apps/wissen/` im Repo `zentrale` (lokal `../wissen/`, in der Cloud `~/Claude/projekte/apps/wissen/`), `docs/architektur.md` (Module, Datenfluss, Push, Version, Modellempfehlung), Skills `neue-app`, `schema-aenderung`.
