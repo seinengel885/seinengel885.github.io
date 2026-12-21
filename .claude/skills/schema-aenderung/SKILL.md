@@ -9,6 +9,7 @@ Daten per SQL ändern ist erlaubt; **Struktur nur mit Migration**. Nichts Persö
 
 ## Vorab
 - Eigenes Präfix (aus `<ordner>/app.json`): ohne Rückfrage. Fremde Präfixe (`kern_`, `docs`, `docs_history`, `allowed_users`, `private.*`) oder kein Präfix: **vorher den Nutzer fragen**.
+- Neue Tabelle oder Spalte: Aufbau nach `daten.md` im App-Wissen (Ort siehe `CLAUDE.md`), mit Zugriffsprobe.
 - Bestehende Struktur ansehen (`list_tables`), Muster: `supabase/migrations/20261206113929_vorlage_eintraege.sql`.
 
 ## Ablauf
